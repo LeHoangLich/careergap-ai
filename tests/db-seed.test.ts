@@ -29,6 +29,7 @@ describe("JSON helpers in @/lib/db", () => {
       score: 0,
     });
     expect(parseJson<string[]>(null, ["fallback"])).toEqual(["fallback"]);
+    expect(parseJson<string[]>("null", ["fallback"])).toEqual(["fallback"]);
   });
 });
 
