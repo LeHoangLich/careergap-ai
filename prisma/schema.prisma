@@ -92,7 +92,9 @@ model CareerGapAnalysis {
   jobId         String?
   job           Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
   targetRole    String
+  targetLevel   String?
   cvText        String   @default("")
+  jdText        String   @default("")
   currentSkills String   @default("[]") // JSON string array
   matchScore    Int
   matchedSkills String   @default("[]") // JSON string array
@@ -129,4 +131,16 @@ model ApiRateLimit {
 
   @@unique([key, windowKey])
   @@index([windowKey])
+}
+
+model SkillRubric {
+  id           String   @id @default(cuid())
+  roleFamily   String
+  level        String
+  summary      String
+  criteriaJson String   @default("[]")
+  createdAt    DateTime @default(now())
+
+  @@unique([roleFamily, level])
+  @@index([roleFamily])
 }

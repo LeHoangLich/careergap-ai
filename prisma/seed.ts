@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { DEFAULT_SKILL_RUBRICS } from "@/lib/rubric";
 import { formatCitySlug, formatSeoQuery } from "@/lib/seo-query";
 
 const prisma = new PrismaClient();
@@ -808,8 +809,29 @@ async function main() {
     });
   }
 
+  for (const rubric of DEFAULT_SKILL_RUBRICS) {
+    await prisma.skillRubric.upsert({
+      where: {
+        roleFamily_level: {
+          roleFamily: rubric.roleFamily,
+          level: rubric.level,
+        },
+      },
+      update: {
+        summary: rubric.summary,
+        criteriaJson: JSON.stringify(rubric.criteria),
+      },
+      create: {
+        roleFamily: rubric.roleFamily,
+        level: rubric.level,
+        summary: rubric.summary,
+        criteriaJson: JSON.stringify(rubric.criteria),
+      },
+    });
+  }
+
   console.log(
-    `Seeded CareerGap AI database: 1 demo user, ${COMPANIES.length} companies, ${JOBS.length} jobs, ${SKILL_TAGS.length} skill tags, ${ARTICLES.length} articles.`,
+    `Seeded CareerGap AI database: 1 demo user, ${COMPANIES.length} companies, ${JOBS.length} jobs, ${SKILL_TAGS.length} skill tags, ${ARTICLES.length} articles, ${DEFAULT_SKILL_RUBRICS.length} skill rubrics.`,
   );
 }
 
