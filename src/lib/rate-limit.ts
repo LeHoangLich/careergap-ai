@@ -69,11 +69,23 @@ export interface AnalyzeRateLimitStatus {
   retryAfterSeconds: number;
 }
 
-function getRateLimitContext(params: {
-  userId?: string | null;
-  ip: string;
-  now?: Date;
-}) {
+interface RateLimitContextConfig {
+  prefix?: string;
+  anonEnvName?: string;
+  anonDefault?: number;
+  userEnvName?: string;
+  userDefault?: number;
+  minIpCeiling?: number;
+}
+
+function getRateLimitContext(
+  params: {
+    userId?: string | null;
+    ip: string;
+    now?: Date;
+  },
+  config: RateLimitContextConfig = {},
+) {
   const now = params.now ?? new Date();
   const windowKey = now.toISOString().slice(0, 10);
 
@@ -91,14 +103,21 @@ function getRateLimitContext(params: {
     Math.ceil((nextMidnightMs - now.getTime()) / 1000),
   );
 
-  const anonLimit = parsePositiveIntEnv("RATE_LIMIT_ANON_DAILY", 5);
-  const userLimit = parsePositiveIntEnv("RATE_LIMIT_USER_DAILY", 15);
-  const ipCeiling = Math.max(userLimit * 2, 30);
+  const prefix = config.prefix ?? "";
+  const anonLimit = parsePositiveIntEnv(
+    config.anonEnvName ?? "RATE_LIMIT_ANON_DAILY",
+    config.anonDefault ?? 5,
+  );
+  const userLimit = parsePositiveIntEnv(
+    config.userEnvName ?? "RATE_LIMIT_USER_DAILY",
+    config.userDefault ?? 15,
+  );
+  const ipCeiling = Math.max(userLimit * 2, config.minIpCeiling ?? 30);
 
-  const ipKey = `ip:${hashIp(params.ip)}`;
+  const ipKey = `${prefix}ip:${hashIp(params.ip)}`;
   const checks = params.userId
     ? [
-        { key: `user:${params.userId}`, limit: userLimit },
+        { key: `${prefix}user:${params.userId}`, limit: userLimit },
         { key: ipKey, limit: ipCeiling },
       ]
     : [{ key: ipKey, limit: anonLimit }];
@@ -142,12 +161,10 @@ export async function getAnalyzeRateLimitStatus(params: {
   };
 }
 
-export async function consumeAnalyzeRateLimit(params: {
-  userId?: string | null;
-  ip: string;
-  now?: Date;
-}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
-  const { windowKey, retryAfterSeconds, checks } = getRateLimitContext(params);
+async function consumeRateLimitWithContext(
+  context: ReturnType<typeof getRateLimitContext>,
+): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  const { windowKey, retryAfterSeconds, checks } = context;
 
   const existingRows = await prisma.apiRateLimit.findMany({
     where: {
@@ -200,4 +217,29 @@ export async function consumeAnalyzeRateLimit(params: {
     remaining: Math.max(0, primaryLimit - newPrimaryCount),
     retryAfterSeconds,
   };
+}
+
+export async function consumeAnalyzeRateLimit(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  return consumeRateLimitWithContext(getRateLimitContext(params));
+}
+
+export async function consumeJdParseRateLimit(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  return consumeRateLimitWithContext(
+    getRateLimitContext(params, {
+      prefix: "jd-parse:",
+      anonEnvName: "RATE_LIMIT_JD_ANON_DAILY",
+      anonDefault: 20,
+      userEnvName: "RATE_LIMIT_JD_USER_DAILY",
+      userDefault: 50,
+      minIpCeiling: 100,
+    }),
+  );
 }
