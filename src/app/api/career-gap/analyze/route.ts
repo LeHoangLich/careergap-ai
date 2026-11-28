@@ -15,6 +15,8 @@ import {
   type Locale,
 } from "@/lib/i18n";
 
+export const maxDuration = 60;
+
 interface AnalyzeRequestBody {
   jobId?: string;
   jobSlug?: string;
