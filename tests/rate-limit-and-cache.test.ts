@@ -122,7 +122,7 @@ describe("rate-limit helpers", () => {
 });
 
 describe("input hash caching & Neon rate limiting", () => {
-  it("returns cached: true on identical input, calls generateObject once, and does not consume rate limit", async () => {
+  it("returns cached: true on identical input, calls generateObject once, and deducts caller quota on every analysis", async () => {
     const testIp = makeUniqueTestIp();
     const mockedGenerate = vi.mocked(generateObject);
     mockedGenerate.mockClear();
@@ -206,7 +206,7 @@ describe("input hash caching & Neon rate limiting", () => {
       const cookiePair =
         (res1.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
 
-      // Second identical request -> cache hit, no extra generateObject call, no extra rate limit consumed
+      // Second identical request -> cache hit, no extra generateObject call, deducts 1 turn from caller quota
       const res2 = await analyzePost(
         new Request("http://localhost:3000/api/career-gap/analyze", {
           method: "POST",
@@ -221,15 +221,18 @@ describe("input hash caching & Neon rate limiting", () => {
       expect(res2.status).toBe(200);
       const data2 = (await res2.json()) as {
         analysis: { id: string; cached: boolean; totalGapHours: number };
+        rateLimit: { limit: number; remaining: number };
       };
       expect(data2.analysis.cached).toBe(true);
       expect(data2.analysis.id).toBe(data1.analysis.id);
+      expect(data2.rateLimit.limit).toBe(5);
+      expect(data2.rateLimit.remaining).toBe(3);
       expect(mockedGenerate).toHaveBeenCalledTimes(1);
 
       const rateRowAfterHit = await prisma.apiRateLimit.findFirst({
         where: { key: `ip:${hashIp(testIp)}` },
       });
-      expect(rateRowAfterHit?.count).toBe(1);
+      expect(rateRowAfterHit?.count).toBe(2);
 
       // Changed cvText -> cache miss, calls generateObject again
       const res3 = await analyzePost(

@@ -1270,8 +1270,7 @@ export function CareerGapStudio({
                     >
                       {rateLimit.remaining}/{rateLimit.limit}
                     </span>{" "}
-                    lượt phân tích AI hôm nay · Kết quả trùng lặp được lưu đệm
-                    (không tốn lượt)
+                    lượt phân tích hôm nay (mỗi lần nhấn phân tích trừ 1 lượt)
                   </>
                 ) : (
                   <>
@@ -1284,7 +1283,7 @@ export function CareerGapStudio({
                     >
                       {rateLimit.remaining}/{rateLimit.limit}
                     </span>{" "}
-                    AI analyses left today · Cached inputs don&apos;t use quota
+                    analyses left today (each analysis uses 1 turn)
                   </>
                 )}
               </p>

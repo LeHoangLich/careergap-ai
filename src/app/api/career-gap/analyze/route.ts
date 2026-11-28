@@ -27,7 +27,6 @@ import {
   computeAnalysisInputHash,
   consumeAnalyzeRateLimit,
   extractClientIp,
-  getAnalyzeRateLimitStatus,
 } from "@/lib/rate-limit";
 import type { SkillAssessment } from "@/lib/scoring-engine";
 
@@ -251,21 +250,6 @@ export async function POST(request: Request) {
     ]);
 
     const clientIp = extractClientIp(request);
-
-    if (ownCached) {
-      const rateLimit = await getAnalyzeRateLimitStatus({
-        userId: user?.id ?? null,
-        ip: clientIp,
-      });
-      return attachAnonCookieIfNeeded(
-        NextResponse.json(
-          { analysis: parseCachedAnalysisPayload(ownCached, job), rateLimit },
-          { status: 200 },
-        ),
-        anonSessionId,
-      );
-    }
-
     const rate = await consumeAnalyzeRateLimit({
       userId: user?.id ?? null,
       ip: clientIp,
@@ -293,6 +277,23 @@ export async function POST(request: Request) {
             "Retry-After": String(rate.retryAfterSeconds),
           },
         },
+      );
+    }
+
+    if (ownCached) {
+      return attachAnonCookieIfNeeded(
+        NextResponse.json(
+          {
+            analysis: parseCachedAnalysisPayload(ownCached, job),
+            rateLimit: {
+              limit: rate.limit,
+              remaining: rate.remaining,
+              retryAfterSeconds: rate.retryAfterSeconds,
+            },
+          },
+          { status: 200 },
+        ),
+        anonSessionId,
       );
     }
 
