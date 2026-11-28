@@ -349,6 +349,11 @@ export function CareerGapStudio({
     useState<StudioAnalysisRecord | null>(null);
   const [history, setHistory] = useState<StudioAnalysisRecord[]>([]);
   const [historyLoading, setHistoryLoading] = useState<boolean>(true);
+  const [rateLimit, setRateLimit] = useState<{
+    limit: number;
+    remaining: number;
+    retryAfterSeconds: number;
+  } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [checkedActions, setCheckedActions] = useState<Record<string, boolean>>(
     {},
@@ -384,9 +389,17 @@ export function CareerGapStudio({
       if (!response.ok) return;
       const data = (await response.json()) as {
         history?: StudioAnalysisRecord[];
+        rateLimit?: {
+          limit: number;
+          remaining: number;
+          retryAfterSeconds: number;
+        };
       };
       if (Array.isArray(data.history)) {
         setHistory(data.history);
+      }
+      if (data.rateLimit) {
+        setRateLimit(data.rateLimit);
       }
     } catch {
       // Keep studio usable even if background history fetch fails
@@ -567,8 +580,17 @@ export function CareerGapStudio({
 
       const data = (await response.json()) as {
         analysis?: StudioAnalysisRecord;
+        rateLimit?: {
+          limit: number;
+          remaining: number;
+          retryAfterSeconds: number;
+        };
         error?: string;
       };
+
+      if (data.rateLimit) {
+        setRateLimit(data.rateLimit);
+      }
 
       if (!response.ok || !data.analysis) {
         if (response.status === 429) {
@@ -1233,6 +1255,40 @@ export function CareerGapStudio({
                 </>
               )}
             </button>
+
+            {rateLimit && (
+              <p className="text-center text-xs text-slate-500">
+                {isVi ? (
+                  <>
+                    Còn{" "}
+                    <span
+                      className={`font-bold ${
+                        rateLimit.remaining === 0
+                          ? "text-rose-600"
+                          : "text-indigo-600"
+                      }`}
+                    >
+                      {rateLimit.remaining}/{rateLimit.limit}
+                    </span>{" "}
+                    lượt phân tích AI hôm nay · Kết quả trùng lặp được lưu đệm
+                    (không tốn lượt)
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className={`font-bold ${
+                        rateLimit.remaining === 0
+                          ? "text-rose-600"
+                          : "text-indigo-600"
+                      }`}
+                    >
+                      {rateLimit.remaining}/{rateLimit.limit}
+                    </span>{" "}
+                    AI analyses left today · Cached inputs don&apos;t use quota
+                  </>
+                )}
+              </p>
+            )}
           </form>
 
           {/* RIGHT PANEL: AI Analysis Results, Roadmap & History (7 cols) */}

@@ -63,16 +63,17 @@ export function computeAnalysisInputHash(params: {
     .digest("hex");
 }
 
-export async function consumeAnalyzeRateLimit(params: {
-  userId?: string | null;
-  ip: string;
-  now?: Date;
-}): Promise<{
-  allowed: boolean;
+export interface AnalyzeRateLimitStatus {
   limit: number;
   remaining: number;
   retryAfterSeconds: number;
-}> {
+}
+
+function getRateLimitContext(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}) {
   const now = params.now ?? new Date();
   const windowKey = now.toISOString().slice(0, 10);
 
@@ -101,6 +102,52 @@ export async function consumeAnalyzeRateLimit(params: {
         { key: ipKey, limit: ipCeiling },
       ]
     : [{ key: ipKey, limit: anonLimit }];
+
+  return { windowKey, retryAfterSeconds, checks };
+}
+
+export async function getAnalyzeRateLimitStatus(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus> {
+  const { windowKey, retryAfterSeconds, checks } = getRateLimitContext(params);
+
+  const existingRows = await prisma.apiRateLimit.findMany({
+    where: {
+      key: { in: checks.map((check) => check.key) },
+      windowKey,
+    },
+  });
+
+  const countByKey = new Map(existingRows.map((row) => [row.key, row.count]));
+
+  for (const check of checks) {
+    const currentCount = countByKey.get(check.key) ?? 0;
+    if (currentCount >= check.limit) {
+      return {
+        limit: check.limit,
+        remaining: 0,
+        retryAfterSeconds,
+      };
+    }
+  }
+
+  const primary = checks[0];
+  const primaryCount = countByKey.get(primary.key) ?? 0;
+  return {
+    limit: primary.limit,
+    remaining: Math.max(0, primary.limit - primaryCount),
+    retryAfterSeconds,
+  };
+}
+
+export async function consumeAnalyzeRateLimit(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  const { windowKey, retryAfterSeconds, checks } = getRateLimitContext(params);
 
   const existingRows = await prisma.apiRateLimit.findMany({
     where: {

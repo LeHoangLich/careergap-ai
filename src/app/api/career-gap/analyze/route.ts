@@ -27,6 +27,7 @@ import {
   computeAnalysisInputHash,
   consumeAnalyzeRateLimit,
   extractClientIp,
+  getAnalyzeRateLimitStatus,
 } from "@/lib/rate-limit";
 import type { SkillAssessment } from "@/lib/scoring-engine";
 
@@ -249,10 +250,16 @@ export async function POST(request: Request) {
       }),
     ]);
 
+    const clientIp = extractClientIp(request);
+
     if (ownCached) {
+      const rateLimit = await getAnalyzeRateLimitStatus({
+        userId: user?.id ?? null,
+        ip: clientIp,
+      });
       return attachAnonCookieIfNeeded(
         NextResponse.json(
-          { analysis: parseCachedAnalysisPayload(ownCached, job) },
+          { analysis: parseCachedAnalysisPayload(ownCached, job), rateLimit },
           { status: 200 },
         ),
         anonSessionId,
@@ -279,10 +286,14 @@ export async function POST(request: Request) {
           inputHash,
         },
       });
+      const rateLimit = await getAnalyzeRateLimitStatus({
+        userId: user?.id ?? null,
+        ip: clientIp,
+      });
 
       return attachAnonCookieIfNeeded(
         NextResponse.json(
-          { analysis: parseCachedAnalysisPayload(cloned, job) },
+          { analysis: parseCachedAnalysisPayload(cloned, job), rateLimit },
           { status: 200 },
         ),
         anonSessionId,
@@ -291,7 +302,7 @@ export async function POST(request: Request) {
 
     const rate = await consumeAnalyzeRateLimit({
       userId: user?.id ?? null,
-      ip: extractClientIp(request),
+      ip: clientIp,
     });
 
     if (!rate.allowed) {
@@ -304,6 +315,11 @@ export async function POST(request: Request) {
           retryAfterSeconds: rate.retryAfterSeconds,
           limit: rate.limit,
           remaining: 0,
+          rateLimit: {
+            limit: rate.limit,
+            remaining: 0,
+            retryAfterSeconds: rate.retryAfterSeconds,
+          },
         },
         {
           status: 429,
@@ -370,6 +386,11 @@ export async function POST(request: Request) {
             : null,
           createdAt: created.createdAt,
           cached: false,
+        },
+        rateLimit: {
+          limit: rate.limit,
+          remaining: rate.remaining,
+          retryAfterSeconds: rate.retryAfterSeconds,
         },
       },
       { status: 200 },

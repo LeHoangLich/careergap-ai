@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { generateObject } from "ai";
 import { prisma } from "@/lib/db";
 import { ANON_SESSION_COOKIE, AUTH_COOKIE } from "@/lib/i18n";
@@ -27,7 +27,16 @@ const createdAnalysisIds: string[] = [];
 const TEST_MARKER = "[TEST-GAP-ANALYZER-MARKER]";
 const TEST_IP = `203.0.113.${Math.floor(Math.random() * 200) + 10}`;
 
+const prevUserLimit = process.env.RATE_LIMIT_USER_DAILY;
+
+beforeAll(() => {
+  process.env.RATE_LIMIT_USER_DAILY = "1000";
+});
+
 afterAll(async () => {
+  if (prevUserLimit === undefined) delete process.env.RATE_LIMIT_USER_DAILY;
+  else process.env.RATE_LIMIT_USER_DAILY = prevUserLimit;
+
   try {
     await prisma.careerGapAnalysis.deleteMany({
       where: {
@@ -38,8 +47,19 @@ afterAll(async () => {
       },
     });
     const { hashIp } = await import("@/lib/rate-limit");
+    const demoUser = await prisma.user.findUnique({
+      where: { email: "demo@careergapai.vn" },
+      select: { id: true },
+    });
     await prisma.apiRateLimit.deleteMany({
-      where: { key: `ip:${hashIp(TEST_IP)}` },
+      where: {
+        key: {
+          in: [
+            `ip:${hashIp(TEST_IP)}`,
+            ...(demoUser ? [`user:${demoUser.id}`] : []),
+          ],
+        },
+      },
     });
   } finally {
     await prisma.$disconnect();
@@ -499,7 +519,7 @@ describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/histo
       new Request("http://localhost:3000/api/career-gap/history"),
     );
     expect(noCookieHistoryRes.status).toBe(200);
-    expect(await noCookieHistoryRes.json()).toEqual({ history: [] });
+    expect(await noCookieHistoryRes.json()).toMatchObject({ history: [] });
 
     // Unsigned raw email cookie must NOT grant access to demo user's history
     const unsignedCookieRes = await historyGet(
@@ -508,7 +528,7 @@ describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/histo
       }),
     );
     expect(unsignedCookieRes.status).toBe(200);
-    expect(await unsignedCookieRes.json()).toEqual({ history: [] });
+    expect(await unsignedCookieRes.json()).toMatchObject({ history: [] });
 
     // Anonymous analysis gets its own cg_anon_session cookie and is isolated from other anon sessions
     const anonAnalyzeRes = await withAiEnv({}, () =>
@@ -557,6 +577,6 @@ describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/histo
         headers: { Cookie: `${ANON_SESSION_COOKIE}=${randomUUID()}` },
       }),
     );
-    expect(await otherAnonHistory.json()).toEqual({ history: [] });
+    expect(await otherAnonHistory.json()).toMatchObject({ history: [] });
   }, 15000);
 });

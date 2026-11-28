@@ -194,10 +194,13 @@ describe("input hash caching & Neon rate limiting", () => {
       expect(res1.status).toBe(200);
       const data1 = (await res1.json()) as {
         analysis: { id: string; cached: boolean; totalGapHours: number };
+        rateLimit: { limit: number; remaining: number };
       };
       createdAnalysisIds.push(data1.analysis.id);
       expect(data1.analysis.cached).toBe(false);
       expect(data1.analysis.totalGapHours).toBe(18);
+      expect(data1.rateLimit.limit).toBe(5);
+      expect(data1.rateLimit.remaining).toBe(4);
       expect(mockedGenerate).toHaveBeenCalledTimes(1);
 
       const cookiePair =

@@ -7,6 +7,7 @@ import {
   type GapAiProvider,
   type RoadmapMilestone,
 } from "@/lib/gap-analyzer";
+import { extractClientIp, getAnalyzeRateLimitStatus } from "@/lib/rate-limit";
 import type { SkillAssessment } from "@/lib/scoring-engine";
 
 export const dynamic = "force-dynamic";
@@ -14,9 +15,13 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const user = await getAuthenticatedUser(request);
   const anonSessionId = user ? null : await readAnonSessionId(request);
+  const rateLimit = await getAnalyzeRateLimitStatus({
+    userId: user?.id ?? null,
+    ip: extractClientIp(request),
+  });
 
   if (!user && !anonSessionId) {
-    return NextResponse.json({ history: [] }, { status: 200 });
+    return NextResponse.json({ history: [], rateLimit }, { status: 200 });
   }
 
   const records = await prisma.careerGapAnalysis.findMany({
@@ -90,5 +95,5 @@ export async function GET(request: Request) {
     };
   });
 
-  return NextResponse.json({ history }, { status: 200 });
+  return NextResponse.json({ history, rateLimit }, { status: 200 });
 }

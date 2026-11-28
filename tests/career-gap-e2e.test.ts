@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { withAiEnv } from "./helpers/env";
 import type { RoadmapMilestone } from "@/lib/gap-analyzer";
@@ -16,7 +16,16 @@ const createdAnalysisIds: string[] = [];
 const E2E_MARKER = "[E2E-CAREER-GAP-STUDIO-TEST]";
 const TEST_IP = `203.0.113.${Math.floor(Math.random() * 200) + 10}`;
 
+const prevUserLimit = process.env.RATE_LIMIT_USER_DAILY;
+
+beforeAll(() => {
+  process.env.RATE_LIMIT_USER_DAILY = "1000";
+});
+
 afterAll(async () => {
+  if (prevUserLimit === undefined) delete process.env.RATE_LIMIT_USER_DAILY;
+  else process.env.RATE_LIMIT_USER_DAILY = prevUserLimit;
+
   try {
     await prisma.careerGapAnalysis.deleteMany({
       where: {
@@ -27,8 +36,19 @@ afterAll(async () => {
       },
     });
     const { hashIp } = await import("@/lib/rate-limit");
+    const demoUser = await prisma.user.findUnique({
+      where: { email: "demo@careergapai.vn" },
+      select: { id: true },
+    });
     await prisma.apiRateLimit.deleteMany({
-      where: { key: `ip:${hashIp(TEST_IP)}` },
+      where: {
+        key: {
+          in: [
+            `ip:${hashIp(TEST_IP)}`,
+            ...(demoUser ? [`user:${demoUser.id}`] : []),
+          ],
+        },
+      },
     });
   } finally {
     await prisma.$disconnect();
