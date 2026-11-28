@@ -100,12 +100,15 @@ model CareerGapAnalysis {
   weakSkills    String   @default("[]") // JSON string array
   summary          String
   roadmap          String   @default("[]") // JSON string of RoadmapMilestone[]
+  skillAssessments String   @default("[]") // JSON string of SkillAssessment[]
   completedActions String   @default("[]") // JSON string array of "<milestoneIdx>-<actionIdx>"
+  inputHash        String?
   provider         String   @default("mock") // "gemini" | "openai" | "mock"
   createdAt        DateTime @default(now())
 
   @@index([userId])
   @@index([sessionId])
+  @@index([inputHash])
 }
 
 model Feedback {
@@ -115,4 +118,15 @@ model Feedback {
   rating    Int      @default(5)
   detail    String
   createdAt DateTime @default(now())
+}
+
+model ApiRateLimit {
+  id        String   @id @default(cuid())
+  key       String
+  windowKey String
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([key, windowKey])
+  @@index([windowKey])
 }
