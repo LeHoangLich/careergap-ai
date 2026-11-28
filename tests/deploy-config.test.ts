@@ -41,7 +41,7 @@ describe("Deployment configurations and runbook", () => {
     expect(raw).toMatch(/runtime:\s*node/);
     expect(raw).toMatch(/region:\s*singapore/);
     expect(raw).toMatch(/healthCheckPath:\s*\/api\/health/);
-    expect(raw).toMatch(/buildCommand:.*prisma generate/);
+    expect(raw).toMatch(/buildCommand:\s*npm ci --include=dev.*prisma generate/);
     expect(raw).toMatch(/startCommand:\s*npm run start/);
     expect(raw).toMatch(/key:\s*DATABASE_URL\r?\n\s+sync:\s*false/);
     expect(raw).toMatch(/key:\s*DIRECT_URL\r?\n\s+sync:\s*false/);
