@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
   Cpu,
+  DatabaseZap,
   Download,
   ExternalLink,
   FileText,
@@ -19,6 +20,7 @@ import {
   Layers,
   Loader2,
   Plus,
+  Quote,
   Sparkles,
   Target,
   Trash2,
@@ -29,6 +31,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import type { GapAnalysisResult, RoadmapMilestone } from "@/lib/gap-analyzer";
+import type { SkillAssessment } from "@/lib/scoring-engine";
 import { formatDisplayDate, formatSalaryRange } from "@/lib/job-filters";
 import {
   buildExportFilename,
@@ -55,12 +58,16 @@ export interface StudioJobOption {
   };
 }
 
-export interface StudioAnalysisRecord extends GapAnalysisResult {
+export interface StudioAnalysisRecord
+  extends Omit<GapAnalysisResult, "skillAssessments" | "totalGapHours"> {
   id: string;
   targetRole: string;
   currentSkills: string[];
   completedActions?: string[];
   cvText?: string;
+  skillAssessments?: SkillAssessment[];
+  totalGapHours?: number;
+  cached?: boolean;
   jobId: string | null;
   job: {
     title: string;
@@ -564,6 +571,15 @@ export function CareerGapStudio({
       };
 
       if (!response.ok || !data.analysis) {
+        if (response.status === 429) {
+          setErrorMessage(
+            data.error ??
+              (isVi
+                ? "Bạn đã đạt giới hạn phân tích AI trong ngày. Bạn vẫn có thể xem lại các phân tích đã lưu hoặc đã lưu đệm bên dưới."
+                : "You have reached the daily AI analysis limit. You can still review your cached or saved analyses below."),
+          );
+          return;
+        }
         setErrorMessage(
           data.error ??
             (isVi
@@ -1247,6 +1263,12 @@ export function CareerGapStudio({
 
                       {/* AI Provider Badge & Export Markdown */}
                       <div className="flex flex-wrap items-center gap-2">
+                        {activeAnalysis.cached === true && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-200 backdrop-blur-xs">
+                            <DatabaseZap className="h-3.5 w-3.5 text-emerald-300" />
+                            <span>{isVi ? "Đã lưu đệm" : "Cached"}</span>
+                          </span>
+                        )}
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold text-emerald-300 backdrop-blur-xs">
                           <Cpu className="h-3.5 w-3.5 text-indigo-300" />
                           <span>{getProviderLabel(activeAnalysis.provider)}</span>
@@ -1480,6 +1502,93 @@ export function CareerGapStudio({
                     </div>
                   </div>
                 </section>
+
+                {/* 2.5 Skill Evidence & Rubric Breakdown */}
+                {activeAnalysis.skillAssessments &&
+                  activeAnalysis.skillAssessments.length > 0 && (
+                    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="inline-flex items-center gap-2 text-base font-bold text-slate-900">
+                          <Quote className="h-4 w-4 text-indigo-600" />
+                          <span>
+                            {isVi
+                              ? "Chi tiết Đánh giá & Bằng chứng CV"
+                              : "Skill Evidence & Rubric Breakdown"}
+                          </span>
+                        </h3>
+                        <div className="flex items-center gap-2">
+                          {typeof activeAnalysis.totalGapHours === "number" &&
+                            activeAnalysis.totalGapHours > 0 && (
+                              <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                                +{activeAnalysis.totalGapHours}h{" "}
+                                {isVi ? "bù đắp" : "gap"}
+                              </span>
+                            )}
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">
+                            {activeAnalysis.skillAssessments.length}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 space-y-3">
+                        {activeAnalysis.skillAssessments.map((item) => {
+                          const levelBadgeClass =
+                            item.candidateLevel >= item.requiredLevel
+                              ? "bg-emerald-50 text-emerald-800 ring-emerald-600/20"
+                              : item.candidateLevel > 0
+                                ? "bg-amber-50 text-amber-800 ring-amber-500/30"
+                                : "bg-rose-50 text-rose-800 ring-rose-600/20";
+
+                          return (
+                            <div
+                              key={`assessment-${item.skill}`}
+                              className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-bold text-slate-900">
+                                    {item.skill}
+                                  </span>
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                      item.category === "nice_to_have"
+                                        ? "bg-indigo-50 text-indigo-700"
+                                        : "bg-slate-200/70 text-slate-700"
+                                    }`}
+                                  >
+                                    {item.category === "nice_to_have"
+                                      ? "Nice-to-have"
+                                      : "Must-have"}
+                                  </span>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-bold ring-1 ring-inset ${levelBadgeClass}`}
+                                  >
+                                    {item.candidateLevel}/{item.requiredLevel}
+                                  </span>
+                                  {item.estimatedGapHours > 0 && (
+                                    <span className="inline-flex items-center rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
+                                      +{item.estimatedGapHours}h
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <p className="mt-2 text-xs italic leading-relaxed text-slate-600">
+                                {item.evidenceQuote
+                                  ? `“${item.evidenceQuote}”`
+                                  : isVi
+                                    ? "Chưa tìm thấy bằng chứng trong CV"
+                                    : "No direct evidence found in CV"}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
 
                 {/* 3. Personalized Learning Roadmap Timeline */}
                 <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
