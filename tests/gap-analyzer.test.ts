@@ -193,10 +193,24 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
 
     vi.mocked(generateObject).mockResolvedValueOnce({
       object: {
-        matchScore: 72,
-        matchedSkills: ["React"],
-        missingSkills: ["Next.js"],
-        weakSkills: [],
+        skillAssessments: [
+          {
+            skill: "React",
+            category: "must_have",
+            requiredLevel: 3,
+            candidateLevel: 3,
+            evidenceQuote: "Listed in selected skills",
+            estimatedGapHours: 0,
+          },
+          {
+            skill: "Next.js",
+            category: "must_have",
+            requiredLevel: 3,
+            candidateLevel: 0,
+            evidenceQuote: null,
+            estimatedGapHours: 18,
+          },
+        ],
         extractedCvSkills: ["React"],
         summary: "Good frontend foundation; add Next.js App Router experience.",
         roadmap: [
@@ -262,6 +276,11 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
       });
 
       expect(llmResult.provider).toBe("gemini");
+      expect(llmResult.matchScore).toBe(50);
+      expect(llmResult.matchedSkills).toEqual(["React"]);
+      expect(llmResult.missingSkills).toEqual(["Next.js"]);
+      expect(llmResult.totalGapHours).toBe(18);
+      expect(llmResult.skillAssessments).toHaveLength(2);
       expect(llmResult.roadmap[0]?.resources[0]?.url).toBe("https://roadmap.sh");
       expect(llmResult.roadmap[0]?.resources[1]?.url).toBe(
         "https://nextjs.org/docs",
@@ -274,10 +293,24 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
   it("uses DeepSeek provider when DEEPSEEK_API_KEY is configured and sanitizes URLs", async () => {
     vi.mocked(generateObject).mockResolvedValueOnce({
       object: {
-        matchScore: 84,
-        matchedSkills: ["TypeScript"],
-        missingSkills: ["Kubernetes"],
-        weakSkills: [],
+        skillAssessments: [
+          {
+            skill: "TypeScript",
+            category: "must_have",
+            requiredLevel: 3,
+            candidateLevel: 3,
+            evidenceQuote: "Listed in selected skills",
+            estimatedGapHours: 0,
+          },
+          {
+            skill: "Kubernetes",
+            category: "must_have",
+            requiredLevel: 3,
+            candidateLevel: 0,
+            evidenceQuote: null,
+            estimatedGapHours: 20,
+          },
+        ],
         extractedCvSkills: ["TypeScript"],
         summary: "Strong TypeScript background; focus on Kubernetes next.",
         roadmap: [
@@ -313,7 +346,11 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
       });
 
       expect(result.provider).toBe("deepseek");
-      expect(result.matchScore).toBe(84);
+      expect(result.matchScore).toBe(50);
+      expect(result.matchedSkills).toEqual(["TypeScript"]);
+      expect(result.missingSkills).toEqual(["Kubernetes"]);
+      expect(result.totalGapHours).toBe(20);
+      expect(result.skillAssessments).toHaveLength(2);
       expect(result.roadmap[0]?.resources[0]?.url).toBe("https://roadmap.sh");
       expect(result.roadmap[0]?.resources[1]?.url).toBe(
         "https://kubernetes.io/docs/home/",

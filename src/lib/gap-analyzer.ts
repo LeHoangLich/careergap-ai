@@ -2,6 +2,10 @@ import { generateObject } from "ai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { z } from "zod";
+import {
+  computeDeterministicScore,
+  type SkillAssessment,
+} from "@/lib/scoring-engine";
 
 export interface RoadmapMilestone {
   phase: string; // e.g. "Phase 1 (Weeks 1-2)"
@@ -25,11 +29,20 @@ export interface GapAnalysisInput {
 
 export type GapAiProvider = "deepseek" | "gemini" | "openai" | "mock";
 
+export function resolveActiveAiProvider(): GapAiProvider {
+  if (process.env.DEEPSEEK_API_KEY?.trim()) return "deepseek";
+  if (process.env.GEMINI_API_KEY?.trim()) return "gemini";
+  if (process.env.OPENAI_API_KEY?.trim()) return "openai";
+  return "mock";
+}
+
 export interface GapAnalysisResult {
   matchScore: number; // integer 0..100
   matchedSkills: string[];
   missingSkills: string[];
   weakSkills: string[];
+  skillAssessments: SkillAssessment[];
+  totalGapHours: number;
   extractedCvSkills: string[];
   summary: string;
   roadmap: RoadmapMilestone[];
@@ -763,6 +776,26 @@ function buildMockRoadmap(params: {
   return milestones.slice(0, 4);
 }
 
+function extractEvidenceClause(
+  skill: string,
+  cvText: string,
+  locale: "en" | "vi",
+): string {
+  const skillPattern = buildSkillRegex(skill);
+  const clauses = cvText.split(/[.!?\n\r;•]+/);
+  for (const clause of clauses) {
+    if (skillPattern.test(clause)) {
+      const trimmed = clause.trim();
+      if (trimmed.length > 0) {
+        return trimmed.length > 160 ? `${trimmed.slice(0, 157)}...` : trimmed;
+      }
+    }
+  }
+  return locale === "vi"
+    ? "Đã chọn trong danh sách kỹ năng"
+    : "Listed in selected skills";
+}
+
 export function analyzeGapMock(input: GapAnalysisInput): GapAnalysisResult {
   const locale: "en" | "vi" = input.locale === "vi" ? "vi" : "en";
   const cvText = input.cvText ?? "";
@@ -782,60 +815,66 @@ export function analyzeGapMock(input: GapAnalysisInput): GapAnalysisResult {
     candidateSkills.map((skill) => skill.toLowerCase()),
   );
 
-  const matchedSkills: string[] = [];
-  const weakSkills: string[] = [];
-  const missingSkills: string[] = [];
+  const requiredLevel = /senior|lead|architect|principal/i.test(input.targetRole)
+    ? 4
+    : 3;
 
-  for (const reqSkill of effectiveRequired) {
+  const assessments: SkillAssessment[] = effectiveRequired.map((reqSkill) => {
     const lower = reqSkill.toLowerCase();
     const hasSkill =
       candidateLowerSet.has(lower) || buildSkillRegex(reqSkill).test(cvText);
 
     if (!hasSkill) {
-      missingSkills.push(reqSkill);
-    } else if (isSkillWeakInCv(reqSkill, cvText)) {
-      weakSkills.push(reqSkill);
-    } else {
-      matchedSkills.push(reqSkill);
+      return {
+        skill: reqSkill,
+        category: "must_have",
+        requiredLevel,
+        candidateLevel: 0,
+        evidenceQuote: null,
+        estimatedGapHours: requiredLevel * 6,
+      };
     }
-  }
 
-  const requiredLowerSet = new Set(
-    effectiveRequired.map((skill) => skill.toLowerCase()),
-  );
-  const extraSkills = candidateSkills.filter(
-    (skill) => !requiredLowerSet.has(skill.toLowerCase()),
-  );
+    if (isSkillWeakInCv(reqSkill, cvText)) {
+      const candidateLevel = Math.max(1, requiredLevel - 2);
+      return {
+        skill: reqSkill,
+        category: "must_have",
+        requiredLevel,
+        candidateLevel,
+        evidenceQuote: extractEvidenceClause(reqSkill, cvText, locale),
+        estimatedGapHours: (requiredLevel - candidateLevel) * 6,
+      };
+    }
 
-  const rawRatio =
-    (matchedSkills.length + weakSkills.length * 0.5) /
-    Math.max(effectiveRequired.length, 1);
-  const baseScore = Math.round(rawRatio * 100);
-  const extraBonus =
-    matchedSkills.length + weakSkills.length > 0
-      ? Math.min(extraSkills.length * 2, 10)
-      : 0;
-  const matchScore = Math.max(0, Math.min(100, baseScore + extraBonus));
+    return {
+      skill: reqSkill,
+      category: "must_have",
+      requiredLevel,
+      candidateLevel: requiredLevel,
+      evidenceQuote: extractEvidenceClause(reqSkill, cvText, locale),
+      estimatedGapHours: 0,
+    };
+  });
+
+  const scored = computeDeterministicScore(assessments);
 
   const roadmap = buildMockRoadmap({
     targetRole: input.targetRole,
-    matchedSkills,
-    missingSkills,
-    weakSkills,
+    matchedSkills: scored.matchedSkills,
+    missingSkills: scored.missingSkills,
+    weakSkills: scored.weakSkills,
     effectiveRequired,
     locale,
   });
 
   const summary =
     locale === "vi"
-      ? `Hồ sơ của bạn đạt độ phù hợp ${matchScore}% cho vị trí ${input.targetRole}. Bạn đã đáp ứng tốt ${matchedSkills.length}/${effectiveRequired.length} kỹ năng cốt lõi${matchedSkills.length > 0 ? ` (${matchedSkills.join(", ")})` : ""}${weakSkills.length > 0 ? `, cần củng cố chiều sâu thực chiến cho ${weakSkills.join(", ")}` : ""}${missingSkills.length > 0 ? ` và ưu tiên bổ sung ${missingSkills.join(", ")} theo lộ trình ${roadmap.length} giai đoạn bên dưới.` : ". Hãy tập trung nâng tầm thiết kế hệ thống để sẵn sàng bứt phá ở vòng phỏng vấn."}`
-      : `Your profile achieves a ${matchScore}% match for ${input.targetRole}. You solidly cover ${matchedSkills.length} of ${effectiveRequired.length} core requirements${matchedSkills.length > 0 ? ` (${matchedSkills.join(", ")})` : ""}${weakSkills.length > 0 ? `, should deepen production proficiency in ${weakSkills.join(", ")}` : ""}${missingSkills.length > 0 ? `, and should prioritize closing gaps in ${missingSkills.join(", ")} across the ${roadmap.length}-phase roadmap below.` : ". Focus on system design depth and measurable impact metrics for top-tier interviews."}`;
+      ? `Hồ sơ của bạn đạt độ phù hợp ${scored.matchScore}% cho vị trí ${input.targetRole}. Bạn đã đáp ứng tốt ${scored.matchedSkills.length}/${effectiveRequired.length} kỹ năng cốt lõi${scored.matchedSkills.length > 0 ? ` (${scored.matchedSkills.join(", ")})` : ""}${scored.weakSkills.length > 0 ? `, cần củng cố chiều sâu thực chiến cho ${scored.weakSkills.join(", ")}` : ""}${scored.missingSkills.length > 0 ? ` và ưu tiên bổ sung ${scored.missingSkills.join(", ")} theo lộ trình ${roadmap.length} giai đoạn bên dưới.` : ". Hãy tập trung nâng tầm thiết kế hệ thống để sẵn sàng bứt phá ở vòng phỏng vấn."}`
+      : `Your profile achieves a ${scored.matchScore}% match for ${input.targetRole}. You solidly cover ${scored.matchedSkills.length} of ${effectiveRequired.length} core requirements${scored.matchedSkills.length > 0 ? ` (${scored.matchedSkills.join(", ")})` : ""}${scored.weakSkills.length > 0 ? `, should deepen production proficiency in ${scored.weakSkills.join(", ")}` : ""}${scored.missingSkills.length > 0 ? `, and should prioritize closing gaps in ${scored.missingSkills.join(", ")} across the ${roadmap.length}-phase roadmap below.` : ". Focus on system design depth and measurable impact metrics for top-tier interviews."}`;
 
   return {
-    matchScore,
-    matchedSkills,
-    missingSkills,
-    weakSkills,
+    ...scored,
     extractedCvSkills,
     summary,
     roadmap,
@@ -861,14 +900,20 @@ const llmRoadmapMilestoneSchema = z.object({
     .min(1),
 });
 
+const llmSkillAssessmentSchema = z.object({
+  skill: z.string(),
+  category: z.enum(["must_have", "nice_to_have"]).default("must_have"),
+  requiredLevel: z.number().int().min(1).max(5),
+  candidateLevel: z.number().int().min(0).max(5),
+  evidenceQuote: z.string().nullable(),
+  estimatedGapHours: z.number().int().min(0).max(60),
+});
+
 const llmGapAnalysisSchema = z.object({
-  matchScore: z.number().int().min(0).max(100),
-  matchedSkills: z.array(z.string()),
-  missingSkills: z.array(z.string()),
-  weakSkills: z.array(z.string()),
+  skillAssessments: z.array(llmSkillAssessmentSchema).min(1),
   extractedCvSkills: z.array(z.string()),
   summary: z.string(),
-  roadmap: z.array(llmRoadmapMilestoneSchema).min(3).max(4),
+  roadmap: z.array(llmRoadmapMilestoneSchema).min(1).max(4),
 });
 
 function buildLlmPrompt(
@@ -891,13 +936,35 @@ function buildLlmPrompt(
     `Dictionary-Extracted CV Skills: ${JSON.stringify(extractedCvSkills)}`,
     `Candidate CV Text:\n${input.cvText?.trim() || "(none provided)"}`,
     "Instructions:",
-    "- Compare the candidate's demonstrated skills against the Target Required Skills.",
-    "- Put solidly demonstrated required skills in matchedSkills, required skills mentioned only at a basic/beginner/learning/familiar level in weakSkills, and absent required skills in missingSkills.",
-    "- Compute an honest integer matchScore between 0 and 100.",
+    "- Evaluate every skill in Target Required Skills inside skillAssessments on a 1-5 scale (requiredLevel 1..5, candidateLevel 0..5 where 0 = absent, 1..2 = basic/weak, 3..5 = solid/advanced).",
+    "- Quote verbatim CV evidence in evidenceQuote (or null if absent from the CV).",
+    "- Estimate estimatedGapHours (0..60, 0 when candidateLevel >= requiredLevel) and classify category as must_have or nice_to_have.",
+    "- Do NOT compute an overall matchScore — the backend computes it deterministically from skillAssessments.",
     "- Generate 3 to 4 actionable RoadmapMilestone phases with real, authoritative documentation/course/project URLs.",
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+function mapLlmResult(
+  object: z.infer<typeof llmGapAnalysisSchema>,
+  extractedCvSkills: string[],
+  provider: Exclude<GapAiProvider, "mock">,
+): GapAnalysisResult {
+  const scored = computeDeterministicScore(object.skillAssessments);
+  return {
+    ...scored,
+    extractedCvSkills:
+      object.extractedCvSkills.length > 0
+        ? deduplicateSkills([
+            ...extractedCvSkills,
+            ...object.extractedCvSkills,
+          ])
+        : extractedCvSkills,
+    summary: object.summary,
+    roadmap: sanitizeRoadmapResources(object.roadmap),
+    provider,
+  };
 }
 
 export async function analyzeCareerGap(
@@ -936,19 +1003,7 @@ export async function analyzeCareerGap(
         maxRetries: 0,
       });
 
-      return {
-        ...object,
-        roadmap: sanitizeRoadmapResources(object.roadmap),
-        matchScore: Math.max(0, Math.min(100, Math.round(object.matchScore))),
-        extractedCvSkills:
-          object.extractedCvSkills.length > 0
-            ? deduplicateSkills([
-                ...extractedCvSkills,
-                ...object.extractedCvSkills,
-              ])
-            : extractedCvSkills,
-        provider: "deepseek",
-      };
+      return mapLlmResult(object, extractedCvSkills, "deepseek");
     } catch {
       // Fall through to Gemini/OpenAI if configured, otherwise Smart Mock fallback
     }
@@ -964,19 +1019,7 @@ export async function analyzeCareerGap(
         maxRetries: 0,
       });
 
-      return {
-        ...object,
-        roadmap: sanitizeRoadmapResources(object.roadmap),
-        matchScore: Math.max(0, Math.min(100, Math.round(object.matchScore))),
-        extractedCvSkills:
-          object.extractedCvSkills.length > 0
-            ? deduplicateSkills([
-                ...extractedCvSkills,
-                ...object.extractedCvSkills,
-              ])
-            : extractedCvSkills,
-        provider: "gemini",
-      };
+      return mapLlmResult(object, extractedCvSkills, "gemini");
     } catch {
       // Fall through to OpenAI if configured, otherwise Smart Mock fallback
     }
@@ -992,19 +1035,7 @@ export async function analyzeCareerGap(
         maxRetries: 0,
       });
 
-      return {
-        ...object,
-        roadmap: sanitizeRoadmapResources(object.roadmap),
-        matchScore: Math.max(0, Math.min(100, Math.round(object.matchScore))),
-        extractedCvSkills:
-          object.extractedCvSkills.length > 0
-            ? deduplicateSkills([
-                ...extractedCvSkills,
-                ...object.extractedCvSkills,
-              ])
-            : extractedCvSkills,
-        provider: "openai",
-      };
+      return mapLlmResult(object, extractedCvSkills, "openai");
     } catch {
       // Fall back cleanly to deterministic Smart Mock Engine
     }
