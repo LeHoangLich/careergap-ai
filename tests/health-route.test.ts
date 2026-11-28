@@ -4,7 +4,20 @@ import { GET } from "@/app/api/health/route";
 
 describe("GET /api/health", () => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
+  });
+
+  it("reports deepseek as activeProvider when DEEPSEEK_API_KEY is configured", async () => {
+    vi.stubEnv("DEEPSEEK_API_KEY", "sk-test-deepseek");
+    vi.spyOn(prisma, "$queryRaw").mockResolvedValueOnce([{ "?column?": 1 }]);
+
+    const res = await GET();
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as {
+      ai: { activeProvider: string };
+    };
+    expect(data.ai.activeProvider).toBe("deepseek");
   });
 
   it("returns 200 with ok status and database latency when DB is healthy", async () => {
@@ -26,7 +39,9 @@ describe("GET /api/health", () => {
     expect(data.database.connected).toBe(true);
     expect(data.database.latencyMs).toBeGreaterThanOrEqual(0);
     expect(data.database.error).toBeUndefined();
-    expect(["gemini", "openai", "mock"]).toContain(data.ai.activeProvider);
+    expect(["deepseek", "gemini", "openai", "mock"]).toContain(
+      data.ai.activeProvider,
+    );
     expect(typeof data.runtime.nodeEnv).toBe("string");
     expect(typeof data.runtime.region).toBe("string");
     expect(typeof data.timestamp).toBe("string");
@@ -58,6 +73,8 @@ describe("GET /api/health", () => {
     expect(data.database.error).not.toContain("secret_pass");
     expect(data.database.error).not.toContain("postgresql://");
     expect(data.database.error).toContain("[redacted-db-uri]");
-    expect(["gemini", "openai", "mock"]).toContain(data.ai.activeProvider);
+    expect(["deepseek", "gemini", "openai", "mock"]).toContain(
+      data.ai.activeProvider,
+    );
   });
 });

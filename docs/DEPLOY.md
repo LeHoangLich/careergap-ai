@@ -27,7 +27,8 @@ Repo đã có sẵn cấu hình [`vercel.json`](../vercel.json) (`framework: nex
 2. Tại mục **Environment Variables**, thêm các biến sau:
    - `DATABASE_URL` *(bắt buộc)*: Pooled connection string từ Neon.
    - `DIRECT_URL` *(bắt buộc)*: Direct connection string từ Neon.
-   - `GEMINI_API_KEY` *(tùy chọn)*: API key Google Gemini (nếu bỏ trống, hệ thống tự fallback sang chế độ mock/OpenAI nếu có).
+   - `DEEPSEEK_API_KEY` *(tùy chọn)*: API key DeepSeek (`deepseek-chat`, ưu tiên cao nhất nếu được cấu hình).
+   - `GEMINI_API_KEY` *(tùy chọn)*: API key Google Gemini (dùng nếu không có DeepSeek; nếu bỏ trống hết, hệ thống tự fallback sang Smart Mock).
    - `OPENAI_API_KEY` *(tùy chọn)*: API key OpenAI.
 3. Nhấn **Deploy** và chờ quá trình build hoàn tất.
 4. Kiểm tra trạng thái hoạt động bằng cách truy cập:
@@ -47,6 +48,7 @@ Repo đã có sẵn file [`render.yaml`](../render.yaml) cấu hình dịch vụ
 3. Render sẽ tự động đọc cấu hình từ `render.yaml` và yêu cầu điền các biến môi trường có `sync: false`:
    - `DATABASE_URL` *(bắt buộc)*: Pooled connection string từ Neon.
    - `DIRECT_URL` *(bắt buộc)*: Direct connection string từ Neon.
+   - `DEEPSEEK_API_KEY` *(tùy chọn)*: API key DeepSeek (`deepseek-chat`).
    - `GEMINI_API_KEY` *(tùy chọn)*: API key Google Gemini (có thể để trống nếu chưa dùng).
    - `OPENAI_API_KEY` *(tùy chọn)*: API key OpenAI (có thể để trống nếu chưa dùng).
 4. Nhấn **Apply** để Render build (`npm ci && npx prisma generate && npm run build`) và khởi chạy (`npm run start`).

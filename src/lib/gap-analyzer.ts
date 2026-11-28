@@ -23,6 +23,8 @@ export interface GapAnalysisInput {
   locale?: "en" | "vi";
 }
 
+export type GapAiProvider = "deepseek" | "gemini" | "openai" | "mock";
+
 export interface GapAnalysisResult {
   matchScore: number; // integer 0..100
   matchedSkills: string[];
@@ -31,7 +33,7 @@ export interface GapAnalysisResult {
   extractedCvSkills: string[];
   summary: string;
   roadmap: RoadmapMilestone[];
-  provider: "gemini" | "openai" | "mock";
+  provider: GapAiProvider;
 }
 
 export class GapValidationError extends Error {
@@ -906,15 +908,51 @@ export async function analyzeCareerGap(
     throw new GapValidationError(validation.error);
   }
 
+  const deepseekKey = process.env.DEEPSEEK_API_KEY?.trim();
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   const openAiKey = process.env.OPENAI_API_KEY?.trim();
 
-  if (!geminiKey && !openAiKey) {
+  if (!deepseekKey && !geminiKey && !openAiKey) {
     return analyzeGapMock(input);
   }
 
   const extractedCvSkills = extractSkillsFromText(input.cvText ?? "");
   const prompt = buildLlmPrompt(input, extractedCvSkills);
+
+  if (deepseekKey) {
+    try {
+      const deepseek = createOpenAI({
+        apiKey: deepseekKey,
+        baseURL:
+          process.env.DEEPSEEK_BASE_URL?.trim() || "https://api.deepseek.com",
+        compatibility: "compatible",
+      });
+      const modelName = process.env.DEEPSEEK_MODEL?.trim() || "deepseek-chat";
+      const { object } = await generateObject({
+        model: deepseek(modelName),
+        mode: "json",
+        schema: llmGapAnalysisSchema,
+        prompt,
+        maxRetries: 0,
+      });
+
+      return {
+        ...object,
+        roadmap: sanitizeRoadmapResources(object.roadmap),
+        matchScore: Math.max(0, Math.min(100, Math.round(object.matchScore))),
+        extractedCvSkills:
+          object.extractedCvSkills.length > 0
+            ? deduplicateSkills([
+                ...extractedCvSkills,
+                ...object.extractedCvSkills,
+              ])
+            : extractedCvSkills,
+        provider: "deepseek",
+      };
+    } catch {
+      // Fall through to Gemini/OpenAI if configured, otherwise Smart Mock fallback
+    }
+  }
 
   if (geminiKey) {
     try {

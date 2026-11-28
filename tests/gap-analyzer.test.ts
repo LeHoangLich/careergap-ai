@@ -285,6 +285,64 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
       }
     }
   });
+
+  it("uses DeepSeek provider when DEEPSEEK_API_KEY is configured and sanitizes URLs", async () => {
+    const originalDeepseek = process.env.DEEPSEEK_API_KEY;
+    process.env.DEEPSEEK_API_KEY = "mocked-deepseek-key";
+    vi.mocked(generateObject).mockResolvedValueOnce({
+      object: {
+        matchScore: 84,
+        matchedSkills: ["TypeScript"],
+        missingSkills: ["Kubernetes"],
+        weakSkills: [],
+        extractedCvSkills: ["TypeScript"],
+        summary: "Strong TypeScript background; focus on Kubernetes next.",
+        roadmap: [
+          {
+            phase: "Phase 1 (Weeks 1-2)",
+            title: "Kubernetes Core",
+            priority: "High",
+            estimatedHours: 16,
+            skillsCovered: ["Kubernetes"],
+            actionItems: ["Deploy a multi-pod app"],
+            resources: [
+              {
+                title: "Bad Scheme",
+                url: "javascript:void(0)",
+                type: "Docs",
+              },
+              {
+                title: "Kubernetes Docs",
+                url: "https://kubernetes.io/docs/home/",
+                type: "Docs",
+              },
+            ],
+          },
+        ],
+      },
+    } as never);
+
+    try {
+      const result = await analyzeCareerGap({
+        targetRole: "Backend Engineer",
+        requiredSkills: ["TypeScript", "Kubernetes"],
+        currentSkills: ["TypeScript"],
+      });
+
+      expect(result.provider).toBe("deepseek");
+      expect(result.matchScore).toBe(84);
+      expect(result.roadmap[0]?.resources[0]?.url).toBe("https://roadmap.sh");
+      expect(result.roadmap[0]?.resources[1]?.url).toBe(
+        "https://kubernetes.io/docs/home/",
+      );
+    } finally {
+      if (originalDeepseek === undefined) {
+        delete process.env.DEEPSEEK_API_KEY;
+      } else {
+        process.env.DEEPSEEK_API_KEY = originalDeepseek;
+      }
+    }
+  });
 });
 
 describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/history)", () => {

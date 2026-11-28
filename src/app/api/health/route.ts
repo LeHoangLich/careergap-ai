@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import type { GapAiProvider } from "@/lib/gap-analyzer";
 
 export const dynamic = "force-dynamic";
 
@@ -7,7 +8,10 @@ const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, max-age=0",
 };
 
-function resolveActiveProvider(): "gemini" | "openai" | "mock" {
+function resolveActiveProvider(): GapAiProvider {
+  if (process.env.DEEPSEEK_API_KEY?.trim()) {
+    return "deepseek";
+  }
   if (process.env.GEMINI_API_KEY?.trim()) {
     return "gemini";
   }
