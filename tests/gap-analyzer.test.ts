@@ -11,6 +11,7 @@ import {
   sanitizeResourceUrl,
   validateGapInput,
 } from "@/lib/gap-analyzer";
+import { DEFAULT_SKILL_RUBRICS } from "@/lib/rubric";
 import { POST as demoAuthPost } from "@/app/api/auth/demo/route";
 import { POST as analyzePost } from "@/app/api/career-gap/analyze/route";
 import { GET as historyGet } from "@/app/api/career-gap/history/route";
@@ -174,6 +175,58 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
     expect(result.matchedSkills).toContain("Python");
     expect(result.missingSkills.length).toBeGreaterThan(0);
     expect(result.roadmap.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("scores the same basic CV higher at Junior with a Junior rubric than at Senior with a Senior rubric", () => {
+    const juniorRubric = DEFAULT_SKILL_RUBRICS.find(
+      (r) => r.roleFamily === "backend" && r.level === "Junior",
+    );
+    const seniorRubric = DEFAULT_SKILL_RUBRICS.find(
+      (r) => r.roleFamily === "backend" && r.level === "Senior",
+    );
+    expect(juniorRubric).toBeDefined();
+    expect(seniorRubric).toBeDefined();
+
+    const juniorResult = analyzeGapMock({
+      targetRole: "Backend Engineer",
+      jobLevel: "Junior",
+      requiredSkills: ["PostgreSQL", "Docker"],
+      cvText: "Built CRUD APIs with PostgreSQL and Docker.",
+      rubric: juniorRubric,
+      locale: "en",
+    });
+
+    const seniorResult = analyzeGapMock({
+      targetRole: "Backend Engineer",
+      jobLevel: "Senior",
+      requiredSkills: ["PostgreSQL", "Docker"],
+      cvText: "Built CRUD APIs with PostgreSQL and Docker.",
+      rubric: seniorRubric,
+      locale: "en",
+    });
+
+    expect(juniorResult.matchScore).toBeGreaterThan(seniorResult.matchScore);
+    expect(juniorResult.matchedSkills).toEqual(["PostgreSQL", "Docker"]);
+    expect(seniorResult.weakSkills).toEqual(["PostgreSQL", "Docker"]);
+  });
+
+  it("assigns must_have and nice_to_have categories in skillAssessments from mustHaveSkills and niceToHaveSkills", () => {
+    const result = analyzeGapMock({
+      targetRole: "Backend Engineer",
+      requiredSkills: [],
+      mustHaveSkills: ["PostgreSQL", "Docker"],
+      niceToHaveSkills: ["Docker", "Kubernetes", "Redis"],
+      cvText: "5 years production PostgreSQL and Docker.",
+      locale: "en",
+    });
+
+    const bySkill = new Map(
+      result.skillAssessments.map((item) => [item.skill, item.category]),
+    );
+    expect(bySkill.get("PostgreSQL")).toBe("must_have");
+    expect(bySkill.get("Docker")).toBe("must_have");
+    expect(bySkill.get("Kubernetes")).toBe("nice_to_have");
+    expect(bySkill.get("Redis")).toBe("nice_to_have");
   });
 
   it("falls back gracefully to mock provider when LLM call fails instead of throwing 500", async () => {

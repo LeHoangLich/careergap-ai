@@ -42,8 +42,11 @@ export function computeAnalysisInputHash(params: {
   targetRole: string;
   jobSlug?: string | null;
   jobLevel?: string | null;
+  jdText?: string | null;
   currentSkills: string[];
   requiredSkills: string[];
+  mustHaveSkills?: string[];
+  niceToHaveSkills?: string[];
   locale: string;
   provider: string;
 }): string {
@@ -52,8 +55,11 @@ export function computeAnalysisInputHash(params: {
     targetRole: params.targetRole.trim().toLowerCase(),
     jobSlug: (params.jobSlug ?? "").trim().toLowerCase(),
     jobLevel: (params.jobLevel ?? "").trim().toLowerCase(),
+    jdText: (params.jdText ?? "").replace(/\s+/g, " ").trim(),
     currentSkills: normalizeSkillList(params.currentSkills),
     requiredSkills: normalizeSkillList(params.requiredSkills),
+    mustHaveSkills: normalizeSkillList(params.mustHaveSkills ?? []),
+    niceToHaveSkills: normalizeSkillList(params.niceToHaveSkills ?? []),
     locale: params.locale,
     provider: params.provider,
   };

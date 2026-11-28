@@ -28,6 +28,11 @@ import {
   consumeAnalyzeRateLimit,
   extractClientIp,
 } from "@/lib/rate-limit";
+import {
+  loadSkillRubric,
+  normalizeCareerLevel,
+  resolveRoleFamily,
+} from "@/lib/rubric";
 import type { SkillAssessment } from "@/lib/scoring-engine";
 
 export const maxDuration = 60;
@@ -38,9 +43,14 @@ interface AnalyzeRequestBody {
   jobId?: string;
   jobSlug?: string;
   targetRole?: string;
+  targetLevel?: string;
   cvText?: string;
+  jdText?: string;
   currentSkills?: string[];
   requiredSkills?: string[];
+  mustHaveSkills?: string[];
+  niceToHaveSkills?: string[];
+  minYearsExperience?: number | null;
   locale?: Locale;
 }
 
@@ -48,6 +58,7 @@ function parseCachedAnalysisPayload(
   record: {
     id: string;
     targetRole: string;
+    targetLevel: string | null;
     cvText: string;
     currentSkills: string;
     matchScore: number;
@@ -110,6 +121,7 @@ function parseCachedAnalysisPayload(
     provider: record.provider as GapAiProvider,
     currentSkills: parseJsonArray(record.currentSkills),
     targetRole: record.targetRole,
+    targetLevel: record.targetLevel,
     jobId: job?.id ?? record.jobId ?? null,
     job: job
       ? {
@@ -205,6 +217,26 @@ export async function POST(request: Request) {
           .filter(Boolean)
       : [];
 
+  const jdText = typeof body.jdText === "string" ? body.jdText.trim() : "";
+  const mustHaveSkills = Array.isArray(body.mustHaveSkills)
+    ? body.mustHaveSkills
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter(Boolean)
+    : [];
+  const niceToHaveSkills = Array.isArray(body.niceToHaveSkills)
+    ? body.niceToHaveSkills
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter(Boolean)
+    : [];
+  const minYearsExperience =
+    typeof body.minYearsExperience === "number" &&
+    Number.isFinite(body.minYearsExperience)
+      ? body.minYearsExperience
+      : null;
+  const normalizedLevel = normalizeCareerLevel(body.targetLevel ?? job?.level);
+
   const localeCookie =
     (await readCookieFromRequest(LOCALE_COOKIE, request)) ?? undefined;
   const locale: Locale =
@@ -223,9 +255,12 @@ export async function POST(request: Request) {
       cvText,
       targetRole,
       jobSlug: job?.slug ?? null,
-      jobLevel: job?.level ?? null,
+      jobLevel: normalizedLevel,
+      jdText,
       currentSkills,
       requiredSkills,
+      mustHaveSkills,
+      niceToHaveSkills,
       locale,
       provider: activeProvider,
     });
@@ -304,7 +339,9 @@ export async function POST(request: Request) {
           sessionId: anonSessionId,
           jobId: job?.id ?? null,
           targetRole,
+          targetLevel: normalizedLevel,
           cvText,
+          jdText,
           currentSkills: sharedCached.currentSkills,
           matchScore: sharedCached.matchScore,
           matchedSkills: sharedCached.matchedSkills,
@@ -334,13 +371,22 @@ export async function POST(request: Request) {
       );
     }
 
+    const rubric = await loadSkillRubric(
+      resolveRoleFamily(targetRole, [...mustHaveSkills, ...requiredSkills]),
+      normalizedLevel,
+    );
+
     const result = await analyzeCareerGap({
       cvText,
       currentSkills,
       targetRole,
       requiredSkills,
-      jobLevel: job?.level,
-      jobDescription: job?.description,
+      mustHaveSkills,
+      niceToHaveSkills,
+      minYearsExperience,
+      rubric,
+      jobLevel: normalizedLevel,
+      jobDescription: jdText || job?.description,
       locale,
     });
 
@@ -353,7 +399,9 @@ export async function POST(request: Request) {
         sessionId: anonSessionId,
         jobId: job?.id ?? null,
         targetRole,
+        targetLevel: normalizedLevel,
         cvText,
+        jdText,
         currentSkills: JSON.stringify(persistedCurrentSkills),
         matchScore: result.matchScore,
         matchedSkills: JSON.stringify(result.matchedSkills),
@@ -380,6 +428,7 @@ export async function POST(request: Request) {
           provider: result.provider,
           currentSkills: persistedCurrentSkills,
           targetRole: created.targetRole,
+          targetLevel: created.targetLevel,
           jobId: job?.id ?? null,
           job: job
             ? {

@@ -118,6 +118,31 @@ describe("rate-limit helpers", () => {
       provider: "gemini",
     });
     expect(h1).toBe(h2);
+
+    const hDifferentLevel = computeAnalysisInputHash({
+      cvText: "Senior TypeScript developer",
+      targetRole: "backend engineer",
+      jobSlug: "backend-lead",
+      jobLevel: "junior",
+      currentSkills: ["react", "TypeScript"],
+      requiredSkills: ["sql", "node.js"],
+      locale: "en",
+      provider: "gemini",
+    });
+    expect(hDifferentLevel).not.toBe(h1);
+
+    const hWithJd = computeAnalysisInputHash({
+      cvText: "Senior TypeScript developer",
+      targetRole: "backend engineer",
+      jobSlug: "backend-lead",
+      jobLevel: "senior",
+      jdText: "Looking for Senior Backend Engineer with PostgreSQL.",
+      currentSkills: ["react", "TypeScript"],
+      requiredSkills: ["sql", "node.js"],
+      locale: "en",
+      provider: "gemini",
+    });
+    expect(hWithJd).not.toBe(h1);
   });
 });
 

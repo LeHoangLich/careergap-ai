@@ -5,7 +5,14 @@ import { z } from "zod";
 import {
   computeDeterministicScore,
   type SkillAssessment,
+  type SkillCategory,
 } from "@/lib/scoring-engine";
+import {
+  formatRubricForPrompt,
+  getRubricRequiredLevel,
+  normalizeCareerLevel,
+  type LoadedSkillRubric,
+} from "@/lib/rubric";
 
 export interface RoadmapMilestone {
   phase: string; // e.g. "Phase 1 (Weeks 1-2)"
@@ -22,6 +29,10 @@ export interface GapAnalysisInput {
   currentSkills?: string[];
   targetRole: string;
   requiredSkills: string[];
+  mustHaveSkills?: string[];
+  niceToHaveSkills?: string[];
+  minYearsExperience?: number | null;
+  rubric?: LoadedSkillRubric | null;
   jobLevel?: string;
   jobDescription?: string;
   locale?: "en" | "vi";
@@ -153,6 +164,8 @@ const WEAK_QUALIFIER_REGEX =
   /(?<![A-Za-z0-9])(basic|beginner|learning|familiar|novice|introductory|entry[- ]level|cơ bản|đang học|mới học|làm quen)(?![A-Za-z0-9])/i;
 const STRONG_QUALIFIER_REGEX =
   /(?<![A-Za-z0-9])(experienced|strong|proficient|expert|mastery|advanced|senior|lead|solid|production|chuyên sâu|thành thạo|vững)(?![A-Za-z0-9])/i;
+const PRODUCTION_CONTEXT_REGEX =
+  /(?<![A-Za-z0-9])(?:\d+\+?\s*(?:years?|yrs?|năm)|enterprise|production|architecture|microservices|scale|distributed|optimization|indexing|hardening)(?![A-Za-z0-9])/i;
 const POSTFIX_WEAK_REGEX =
   /^\s*(?:\(|\[|-|–|:)?\s*(?:basic|beginner|learning|familiar|novice|entry[- ]level|cơ bản|đang học|mới học|làm quen)(?![A-Za-z0-9])/i;
 
@@ -796,6 +809,51 @@ function extractEvidenceClause(
     : "Listed in selected skills";
 }
 
+function hasStrongOrProductionContext(cvText: string): boolean {
+  if (!cvText || !cvText.trim()) {
+    return false;
+  }
+
+  return (
+    STRONG_QUALIFIER_REGEX.test(cvText) || PRODUCTION_CONTEXT_REGEX.test(cvText)
+  );
+}
+
+interface RequiredSkillEntry {
+  skill: string;
+  category: SkillCategory;
+}
+
+function resolveRequiredSkillEntries(
+  input: GapAnalysisInput,
+): RequiredSkillEntry[] {
+  const rawMust = input.mustHaveSkills ?? [];
+  const rawNice = input.niceToHaveSkills ?? [];
+
+  if (rawMust.length > 0 || rawNice.length > 0) {
+    const mustHave = deduplicateSkills(rawMust);
+    const mustLower = new Set(mustHave.map((s) => s.toLowerCase()));
+    const niceToHave = deduplicateSkills(rawNice).filter(
+      (s) => !mustLower.has(s.toLowerCase()),
+    );
+
+    return [
+      ...mustHave.map((skill) => ({ skill, category: "must_have" as const })),
+      ...niceToHave.map((skill) => ({
+        skill,
+        category: "nice_to_have" as const,
+      })),
+    ];
+  }
+
+  const fallback =
+    input.requiredSkills && input.requiredSkills.length > 0
+      ? deduplicateSkills(input.requiredSkills)
+      : inferRequiredSkillsFromRole(input.targetRole, input.jobDescription);
+
+  return fallback.map((skill) => ({ skill, category: "must_have" as const }));
+}
+
 export function analyzeGapMock(input: GapAnalysisInput): GapAnalysisResult {
   const locale: "en" | "vi" = input.locale === "vi" ? "vi" : "en";
   const cvText = input.cvText ?? "";
@@ -806,56 +864,67 @@ export function analyzeGapMock(input: GapAnalysisInput): GapAnalysisResult {
     ...extractedCvSkills,
   ]);
 
-  const effectiveRequired =
-    input.requiredSkills && input.requiredSkills.length > 0
-      ? deduplicateSkills(input.requiredSkills)
-      : inferRequiredSkillsFromRole(input.targetRole, input.jobDescription);
+  const requiredEntries = resolveRequiredSkillEntries(input);
+  const effectiveRequired = requiredEntries.map((entry) => entry.skill);
 
   const candidateLowerSet = new Set(
     candidateSkills.map((skill) => skill.toLowerCase()),
   );
 
-  const requiredLevel = /senior|lead|architect|principal/i.test(input.targetRole)
-    ? 4
-    : 3;
+  const normalizedLevel = normalizeCareerLevel(input.jobLevel);
 
-  const assessments: SkillAssessment[] = effectiveRequired.map((reqSkill) => {
-    const lower = reqSkill.toLowerCase();
-    const hasSkill =
-      candidateLowerSet.has(lower) || buildSkillRegex(reqSkill).test(cvText);
+  const assessments: SkillAssessment[] = requiredEntries.map(
+    ({ skill: reqSkill, category }) => {
+      const requiredLevel = getRubricRequiredLevel(
+        input.rubric,
+        reqSkill,
+        normalizedLevel,
+      );
+      const lower = reqSkill.toLowerCase();
+      const hasSkill =
+        candidateLowerSet.has(lower) || buildSkillRegex(reqSkill).test(cvText);
 
-    if (!hasSkill) {
+      if (!hasSkill) {
+        return {
+          skill: reqSkill,
+          category,
+          requiredLevel,
+          candidateLevel: 0,
+          evidenceQuote: null,
+          estimatedGapHours: requiredLevel * 6,
+        };
+      }
+
+      if (isSkillWeakInCv(reqSkill, cvText)) {
+        const candidateLevel = Math.max(1, requiredLevel - 2);
+        return {
+          skill: reqSkill,
+          category,
+          requiredLevel,
+          candidateLevel,
+          evidenceQuote: extractEvidenceClause(reqSkill, cvText, locale),
+          estimatedGapHours: (requiredLevel - candidateLevel) * 6,
+        };
+      }
+
+      const candidateLevel =
+        requiredLevel <= 3 || hasStrongOrProductionContext(cvText)
+          ? requiredLevel
+          : 3;
+
       return {
         skill: reqSkill,
-        category: "must_have",
-        requiredLevel,
-        candidateLevel: 0,
-        evidenceQuote: null,
-        estimatedGapHours: requiredLevel * 6,
-      };
-    }
-
-    if (isSkillWeakInCv(reqSkill, cvText)) {
-      const candidateLevel = Math.max(1, requiredLevel - 2);
-      return {
-        skill: reqSkill,
-        category: "must_have",
+        category,
         requiredLevel,
         candidateLevel,
         evidenceQuote: extractEvidenceClause(reqSkill, cvText, locale),
-        estimatedGapHours: (requiredLevel - candidateLevel) * 6,
+        estimatedGapHours:
+          candidateLevel >= requiredLevel
+            ? 0
+            : (requiredLevel - candidateLevel) * 6,
       };
-    }
-
-    return {
-      skill: reqSkill,
-      category: "must_have",
-      requiredLevel,
-      candidateLevel: requiredLevel,
-      evidenceQuote: extractEvidenceClause(reqSkill, cvText, locale),
-      estimatedGapHours: 0,
-    };
-  });
+    },
+  );
 
   const scored = computeDeterministicScore(assessments);
 
@@ -920,23 +989,43 @@ function buildLlmPrompt(
   input: GapAnalysisInput,
   extractedCvSkills: string[],
 ): string {
-  const localeLabel = input.locale === "vi" ? "Vietnamese" : "English";
-  const required =
-    input.requiredSkills.length > 0
-      ? input.requiredSkills
-      : inferRequiredSkillsFromRole(input.targetRole, input.jobDescription);
+  const locale: "en" | "vi" = input.locale === "vi" ? "vi" : "en";
+  const localeLabel = locale === "vi" ? "Vietnamese" : "English";
+  const requiredEntries = resolveRequiredSkillEntries(input);
+  const mustHaveList = requiredEntries
+    .filter((entry) => entry.category === "must_have")
+    .map((entry) => entry.skill);
+  const niceToHaveList = requiredEntries
+    .filter((entry) => entry.category === "nice_to_have")
+    .map((entry) => entry.skill);
+  const hasSplitSkills =
+    (input.mustHaveSkills?.length ?? 0) > 0 ||
+    (input.niceToHaveSkills?.length ?? 0) > 0;
 
   return [
     "You are an expert Staff Engineering Career Coach and Technical Hiring Manager.",
     `Analyze the candidate's readiness for the target IT role: "${input.targetRole}"${input.jobLevel ? ` (${input.jobLevel})` : ""}.`,
     `Write the summary, milestone phases, titles, action items, and resource titles in ${localeLabel}.`,
-    `Target Required Skills: ${JSON.stringify(required)}`,
+    input.rubric ? formatRubricForPrompt(input.rubric, locale) : "",
+    hasSplitSkills
+      ? [
+          `Must-have Skills (category: "must_have"): ${JSON.stringify(mustHaveList)}`,
+          `Nice-to-have Skills (category: "nice_to_have"): ${JSON.stringify(niceToHaveList)}`,
+        ].join("\n")
+      : `Target Required Skills: ${JSON.stringify(mustHaveList)}`,
+    typeof input.minYearsExperience === "number" &&
+    Number.isFinite(input.minYearsExperience)
+      ? `Minimum Years of Experience: ${input.minYearsExperience}`
+      : "",
     input.jobDescription ? `Job Description: ${input.jobDescription}` : "",
     `Explicit Candidate Skills: ${JSON.stringify(input.currentSkills ?? [])}`,
     `Dictionary-Extracted CV Skills: ${JSON.stringify(extractedCvSkills)}`,
     `Candidate CV Text:\n${input.cvText?.trim() || "(none provided)"}`,
     "Instructions:",
-    "- Evaluate every skill in Target Required Skills inside skillAssessments on a 1-5 scale (requiredLevel 1..5, candidateLevel 0..5 where 0 = absent, 1..2 = basic/weak, 3..5 = solid/advanced).",
+    "- Evaluate every required skill inside skillAssessments on a 1-5 scale (requiredLevel 1..5, candidateLevel 0..5 where 0 = absent, 1..2 = basic/weak, 3..5 = solid/advanced).",
+    input.rubric
+      ? `- Score each skill strictly against the SkillRubric expectations for ${input.rubric.level} (${input.rubric.roleFamily}).`
+      : "- Score each skill strictly against the expectations for the target career level.",
     "- Quote verbatim CV evidence in evidenceQuote (or null if absent from the CV).",
     "- Estimate estimatedGapHours (0..60, 0 when candidateLevel >= requiredLevel) and classify category as must_have or nice_to_have.",
     "- Do NOT compute an overall matchScore — the backend computes it deterministically from skillAssessments.",
