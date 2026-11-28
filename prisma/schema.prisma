@@ -98,10 +98,11 @@ model CareerGapAnalysis {
   matchedSkills String   @default("[]") // JSON string array
   missingSkills String   @default("[]") // JSON string array
   weakSkills    String   @default("[]") // JSON string array
-  summary       String
-  roadmap       String   @default("[]") // JSON string of RoadmapMilestone[]
-  provider      String   @default("mock") // "gemini" | "openai" | "mock"
-  createdAt     DateTime @default(now())
+  summary          String
+  roadmap          String   @default("[]") // JSON string of RoadmapMilestone[]
+  completedActions String   @default("[]") // JSON string array of "<milestoneIdx>-<actionIdx>"
+  provider         String   @default("mock") // "gemini" | "openai" | "mock"
+  createdAt        DateTime @default(now())
 
   @@index([userId])
   @@index([sessionId])

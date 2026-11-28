@@ -148,6 +148,10 @@ export async function POST(request: Request) {
         analysis: {
           id: created.id,
           ...result,
+          summary: result.summary,
+          roadmap: result.roadmap,
+          completedActions: [] as string[],
+          provider: result.provider,
           currentSkills: persistedCurrentSkills,
           targetRole: created.targetRole,
           jobId: job?.id ?? null,

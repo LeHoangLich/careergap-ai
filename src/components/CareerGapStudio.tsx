@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
   Cpu,
+  Download,
   ExternalLink,
   FileText,
   History,
@@ -29,6 +30,10 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import type { GapAnalysisResult, RoadmapMilestone } from "@/lib/gap-analyzer";
 import { formatDisplayDate, formatSalaryRange } from "@/lib/job-filters";
+import {
+  buildExportFilename,
+  formatAnalysisMarkdown,
+} from "@/lib/roadmap-export";
 import { mergePendingCustomSkills } from "@/lib/ui-helpers";
 
 export { mergePendingCustomSkills };
@@ -54,6 +59,7 @@ export interface StudioAnalysisRecord extends GapAnalysisResult {
   id: string;
   targetRole: string;
   currentSkills: string[];
+  completedActions?: string[];
   cvText?: string;
   jobId: string | null;
   job: {
@@ -282,6 +288,23 @@ function getPriorityStyle(priority: RoadmapMilestone["priority"]): string {
   return "bg-slate-100 text-slate-700 ring-slate-500/20";
 }
 
+function completedListToMap(list?: string[]): Record<string, boolean> {
+  if (!Array.isArray(list)) return {};
+  const map: Record<string, boolean> = {};
+  for (const key of list) {
+    if (typeof key === "string" && key.trim()) {
+      map[key] = true;
+    }
+  }
+  return map;
+}
+
+function checkedMapToList(map: Record<string, boolean>): string[] {
+  return Object.entries(map)
+    .filter(([, checked]) => Boolean(checked))
+    .map(([key]) => key);
+}
+
 export function CareerGapStudio({
   jobs,
   popularSkills,
@@ -319,6 +342,7 @@ export function CareerGapStudio({
     useState<StudioAnalysisRecord | null>(null);
   const [history, setHistory] = useState<StudioAnalysisRecord[]>([]);
   const [historyLoading, setHistoryLoading] = useState<boolean>(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [checkedActions, setCheckedActions] = useState<Record<string, boolean>>(
     {},
   );
@@ -550,7 +574,7 @@ export function CareerGapStudio({
       }
 
       setActiveAnalysis(data.analysis);
-      setCheckedActions({});
+      setCheckedActions(completedListToMap(data.analysis.completedActions));
       void fetchHistory();
 
       if (
@@ -576,7 +600,7 @@ export function CareerGapStudio({
 
   const handleSelectHistoryItem = (item: StudioAnalysisRecord) => {
     setActiveAnalysis(item);
-    setCheckedActions({});
+    setCheckedActions(completedListToMap(item.completedActions));
     setErrorMessage(null);
     if (resultsTopRef.current) {
       resultsTopRef.current.scrollIntoView({
@@ -586,11 +610,102 @@ export function CareerGapStudio({
     }
   };
 
-  const toggleActionItem = (key: string) => {
-    setCheckedActions((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
+  const toggleActionItem = async (key: string) => {
+    if (!activeAnalysis) return;
+
+    const prevChecked = checkedActions;
+    const prevAnalysis = activeAnalysis;
+    const prevHistory = history;
+
+    const nextChecked = {
+      ...prevChecked,
+      [key]: !prevChecked[key],
+    };
+    const nextList = checkedMapToList(nextChecked);
+
+    setCheckedActions(nextChecked);
+    setActiveAnalysis({ ...activeAnalysis, completedActions: nextList });
+    setHistory((current) =>
+      current.map((item) =>
+        item.id === activeAnalysis.id
+          ? { ...item, completedActions: nextList }
+          : item,
+      ),
+    );
+
+    try {
+      const res = await fetch(`/api/career-gap/history/${activeAnalysis.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ completedActions: nextList }),
+      });
+      if (!res.ok) {
+        throw new Error("Failed to save progress");
+      }
+    } catch {
+      setCheckedActions(prevChecked);
+      setActiveAnalysis(prevAnalysis);
+      setHistory(prevHistory);
+      setErrorMessage(
+        isVi
+          ? "Không thể lưu tiến độ lộ trình. Vui lòng thử lại."
+          : "Could not save roadmap progress. Please try again.",
+      );
+    }
+  };
+
+  const handleDeleteHistoryItem = async (id: string) => {
+    if (deletingId) return;
+    setDeletingId(id);
+    setErrorMessage(null);
+
+    try {
+      const res = await fetch(`/api/career-gap/history/${id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setErrorMessage(
+          isVi
+            ? "Không thể xóa bản ghi lịch sử. Vui lòng thử lại."
+            : "Could not delete analysis record. Please try again.",
+        );
+        return;
+      }
+
+      setHistory((prev) => prev.filter((item) => item.id !== id));
+      if (activeAnalysis?.id === id) {
+        setActiveAnalysis(null);
+        setCheckedActions({});
+      }
+    } catch {
+      setErrorMessage(
+        isVi
+          ? "Lỗi kết nối khi xóa bản ghi. Vui lòng thử lại."
+          : "Network error while deleting analysis record.",
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleExportMarkdown = () => {
+    if (!activeAnalysis) return;
+    const markdown = formatAnalysisMarkdown(
+      activeAnalysis,
+      checkedMapToList(checkedActions),
+      locale,
+    );
+    const blob = new Blob([markdown], {
+      type: "text/markdown;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = buildExportFilename(activeAnalysis.targetRole);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   };
 
   const customOnlySkills = useMemo(() => {
@@ -605,6 +720,24 @@ export function CareerGapStudio({
       0,
     );
   }, [activeAnalysis]);
+
+  const roadmapProgress = useMemo(() => {
+    if (!activeAnalysis) {
+      return { total: 0, completed: 0, percent: 0 };
+    }
+    let total = 0;
+    let completed = 0;
+    activeAnalysis.roadmap.forEach((milestone, idx) => {
+      milestone.actionItems.forEach((_, actionIdx) => {
+        total += 1;
+        if (checkedActions[`${idx}-${actionIdx}`]) {
+          completed += 1;
+        }
+      });
+    });
+    const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+    return { total, completed, percent };
+  }, [activeAnalysis, checkedActions]);
 
   // SVG Ring Constants
   const ringRadius = 54;
@@ -1112,11 +1245,23 @@ export function CareerGapStudio({
                         )}
                       </div>
 
-                      {/* AI Provider Badge */}
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold text-emerald-300 backdrop-blur-xs">
-                        <Cpu className="h-3.5 w-3.5 text-indigo-300" />
-                        <span>{getProviderLabel(activeAnalysis.provider)}</span>
-                      </span>
+                      {/* AI Provider Badge & Export Markdown */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold text-emerald-300 backdrop-blur-xs">
+                          <Cpu className="h-3.5 w-3.5 text-indigo-300" />
+                          <span>{getProviderLabel(activeAnalysis.provider)}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleExportMarkdown}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+                        >
+                          <Download className="h-3.5 w-3.5 text-emerald-300" />
+                          <span>
+                            {isVi ? "Xuất báo cáo (.md)" : "Export (.md)"}
+                          </span>
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -1338,7 +1483,7 @@ export function CareerGapStudio({
 
                 {/* 3. Personalized Learning Roadmap Timeline */}
                 <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h2 className="text-lg font-bold text-slate-900">
                         {t.careerGap.roadmapTitle}
@@ -1349,6 +1494,22 @@ export function CareerGapStudio({
                           : `${activeAnalysis.roadmap.length} structured phases • ~${totalRoadmapHours}h estimated study time`}
                       </p>
                     </div>
+
+                    {roadmapProgress.total > 0 && (
+                      <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5">
+                        <span className="text-xs font-bold text-emerald-800">
+                          {roadmapProgress.completed}/{roadmapProgress.total}{" "}
+                          {isVi ? "hoàn thành" : "done"} ({roadmapProgress.percent}
+                          %)
+                        </span>
+                        <div className="h-2 w-16 overflow-hidden rounded-full bg-emerald-200/80">
+                          <div
+                            className="h-full rounded-full bg-emerald-600 transition-all duration-300"
+                            style={{ width: `${roadmapProgress.percent}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <ol className="relative mt-6 ml-3 space-y-6 border-l-2 border-indigo-100">
@@ -1400,7 +1561,7 @@ export function CareerGapStudio({
                           {/* Action Items Checklist */}
                           <ul className="mt-4 space-y-2">
                             {milestone.actionItems.map((action, actionIdx) => {
-                              const actionKey = `${activeAnalysis.id}-${idx}-${actionIdx}`;
+                              const actionKey = `${idx}-${actionIdx}`;
                               const checked = Boolean(
                                 checkedActions[actionKey],
                               );
@@ -1579,54 +1740,77 @@ export function CareerGapStudio({
                   {history.map((item) => {
                     const isSelected = activeAnalysis?.id === item.id;
                     const itemTheme = getScoreTheme(item.matchScore);
+                    const isDeleting = deletingId === item.id;
                     return (
-                      <button
+                      <div
                         key={item.id}
-                        type="button"
-                        onClick={() => handleSelectHistoryItem(item)}
-                        className={`flex w-full items-center justify-between gap-4 rounded-xl border p-3.5 text-left transition-all ${
+                        className={`flex items-center gap-2 rounded-xl border p-2 transition-all ${
                           isSelected
                             ? "border-indigo-500 bg-indigo-50/50 ring-1 ring-indigo-500/30"
                             : "border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50/70"
                         }`}
                       >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="truncate text-sm font-bold text-slate-900">
-                              {item.targetRole}
-                            </p>
-                            {item.job?.company?.name && (
-                              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                                {item.job.company.name}
+                        <button
+                          type="button"
+                          onClick={() => handleSelectHistoryItem(item)}
+                          className="flex min-w-0 flex-1 items-center justify-between gap-4 rounded-lg p-1.5 text-left"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="truncate text-sm font-bold text-slate-900">
+                                {item.targetRole}
+                              </p>
+                              {item.job?.company?.name && (
+                                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                                  {item.job.company.name}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                              <span>
+                                {formatDisplayDate(item.createdAt, locale)}
                               </span>
-                            )}
+                              <span>•</span>
+                              <span>
+                                {item.matchedSkills.length}{" "}
+                                {isVi ? "đáp ứng" : "matched"} /{" "}
+                                {item.missingSkills.length}{" "}
+                                {isVi ? "thiếu" : "missing"}
+                              </span>
+                              <span>•</span>
+                              <span className="font-medium text-indigo-600">
+                                {getProviderLabel(item.provider)}
+                              </span>
+                            </div>
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-                            <span>
-                              {formatDisplayDate(item.createdAt, locale)}
-                            </span>
-                            <span>•</span>
-                            <span>
-                              {item.matchedSkills.length}{" "}
-                              {isVi ? "đáp ứng" : "matched"} /{" "}
-                              {item.missingSkills.length}{" "}
-                              {isVi ? "thiếu" : "missing"}
-                            </span>
-                            <span>•</span>
-                            <span className="font-medium text-indigo-600">
-                              {getProviderLabel(item.provider)}
-                            </span>
-                          </div>
-                        </div>
 
-                        <div className="flex shrink-0 items-center gap-2">
-                          <span
-                            className={`rounded-xl px-3 py-1.5 text-sm font-bold ring-1 ring-inset ${itemTheme.badgeBg}`}
-                          >
-                            {item.matchScore}%
-                          </span>
-                        </div>
-                      </button>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span
+                              className={`rounded-xl px-3 py-1.5 text-sm font-bold ring-1 ring-inset ${itemTheme.badgeBg}`}
+                            >
+                              {item.matchScore}%
+                            </span>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteHistoryItem(item.id)}
+                          disabled={isDeleting}
+                          aria-label={
+                            isVi
+                              ? `Xóa phân tích ${item.targetRole}`
+                              : `Delete analysis ${item.targetRole}`
+                          }
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                        >
+                          {isDeleting ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
                     );
                   })}
                 </div>

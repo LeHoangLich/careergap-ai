@@ -63,6 +63,7 @@ export async function GET(request: Request) {
           : [],
       }),
     ),
+    completedActions: parseJsonArray(record.completedActions),
     provider: record.provider as GapAiProvider,
     createdAt: record.createdAt,
     job: record.job,
