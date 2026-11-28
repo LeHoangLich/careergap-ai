@@ -38,6 +38,11 @@ import {
   formatAnalysisMarkdown,
 } from "@/lib/roadmap-export";
 import { mergePendingCustomSkills } from "@/lib/ui-helpers";
+import {
+  CAREER_LEVELS,
+  normalizeCareerLevel,
+  type CareerLevel,
+} from "@/lib/rubric";
 
 export { mergePendingCustomSkills };
 
@@ -62,6 +67,7 @@ export interface StudioAnalysisRecord
   extends Omit<GapAnalysisResult, "skillAssessments" | "totalGapHours"> {
   id: string;
   targetRole: string;
+  targetLevel?: string | null;
   currentSkills: string[];
   completedActions?: string[];
   cvText?: string;
@@ -334,6 +340,17 @@ export function CareerGapStudio({
     () => matchedInitialJob?.slug ?? jobs[0]?.slug ?? "",
   );
   const [customRole, setCustomRole] = useState<string>("");
+  const [targetLevel, setTargetLevel] = useState<CareerLevel>("Mid");
+  const [jdText, setJdText] = useState<string>("");
+  const [isParsingJd, setIsParsingJd] = useState<boolean>(false);
+  const [jdParseError, setJdParseError] = useState<string | null>(null);
+  const [mustHaveSkills, setMustHaveSkills] = useState<string[]>([]);
+  const [niceToHaveSkills, setNiceToHaveSkills] = useState<string[]>([]);
+  const [minYearsExperience, setMinYearsExperience] = useState<number | null>(
+    null,
+  );
+  const [newMustHaveInput, setNewMustHaveInput] = useState<string>("");
+  const [newNiceToHaveInput, setNewNiceToHaveInput] = useState<string>("");
 
   const [cvText, setCvText] = useState<string>("");
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
@@ -537,6 +554,115 @@ export function CareerGapStudio({
     }
   };
 
+  const handleParseJd = async () => {
+    if (isParsingJd) return;
+
+    const trimmedJd = jdText.trim();
+    if (trimmedJd.length < 30) {
+      setJdParseError(
+        isVi
+          ? "Vui lòng dán mô tả công việc (tối thiểu 30 ký tự)."
+          : "Please paste a job description (at least 30 characters).",
+      );
+      return;
+    }
+
+    setJdParseError(null);
+    setIsParsingJd(true);
+
+    try {
+      const response = await fetch("/api/career-gap/parse-jd", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          jdText: trimmedJd,
+          locale,
+        }),
+      });
+
+      const data = (await response.json()) as {
+        parsed?: {
+          roleTitle?: string | null;
+          detectedLevel?: string | null;
+          mustHaveSkills?: string[];
+          niceToHaveSkills?: string[];
+          minYearsExperience?: number | null;
+        };
+        error?: string;
+      };
+
+      if (!response.ok || !data.parsed) {
+        setJdParseError(
+          data.error ??
+            (isVi
+              ? "Không thể bóc tách JD. Vui lòng thử lại."
+              : "Could not parse the job description. Please try again."),
+        );
+        return;
+      }
+
+      if (data.parsed.roleTitle && data.parsed.roleTitle.trim()) {
+        setCustomRole(data.parsed.roleTitle.trim());
+      }
+      setTargetLevel(normalizeCareerLevel(data.parsed.detectedLevel));
+      setMustHaveSkills(
+        Array.isArray(data.parsed.mustHaveSkills)
+          ? data.parsed.mustHaveSkills
+          : [],
+      );
+      setNiceToHaveSkills(
+        Array.isArray(data.parsed.niceToHaveSkills)
+          ? data.parsed.niceToHaveSkills
+          : [],
+      );
+      setMinYearsExperience(
+        typeof data.parsed.minYearsExperience === "number"
+          ? data.parsed.minYearsExperience
+          : null,
+      );
+    } catch {
+      setJdParseError(
+        isVi
+          ? "Lỗi kết nối khi bóc tách JD. Vui lòng thử lại."
+          : "Network error while parsing JD. Please try again.",
+      );
+    } finally {
+      setIsParsingJd(false);
+    }
+  };
+
+  const handleAddMustHaveSkill = () => {
+    const trimmed = newMustHaveInput.trim();
+    if (!trimmed) return;
+    setMustHaveSkills((prev) =>
+      prev.some((s) => s.toLowerCase() === trimmed.toLowerCase())
+        ? prev
+        : [...prev, trimmed],
+    );
+    setNewMustHaveInput("");
+  };
+
+  const handleRemoveMustHaveSkill = (skillToRemove: string) => {
+    setMustHaveSkills((prev) => prev.filter((s) => s !== skillToRemove));
+  };
+
+  const handleAddNiceToHaveSkill = () => {
+    const trimmed = newNiceToHaveInput.trim();
+    if (!trimmed) return;
+    setNiceToHaveSkills((prev) =>
+      prev.some((s) => s.toLowerCase() === trimmed.toLowerCase())
+        ? prev
+        : [...prev, trimmed],
+    );
+    setNewNiceToHaveInput("");
+  };
+
+  const handleRemoveNiceToHaveSkill = (skillToRemove: string) => {
+    setNiceToHaveSkills((prev) => prev.filter((s) => s !== skillToRemove));
+  };
+
   const handleAnalyzeSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (isAnalyzing) return;
@@ -558,12 +684,18 @@ export function CareerGapStudio({
         ? {
             jobSlug: selectedJob.slug,
             targetRole: selectedJob.title,
+            targetLevel: normalizeCareerLevel(selectedJob.level),
             cvText,
             currentSkills: effectiveSkills,
             locale,
           }
         : {
             targetRole: customRole.trim(),
+            targetLevel,
+            jdText,
+            mustHaveSkills,
+            niceToHaveSkills,
+            minYearsExperience,
             cvText,
             currentSkills: effectiveSkills,
             locale,
@@ -979,35 +1111,267 @@ export function CareerGapStudio({
                   </div>
                 </div>
               ) : (
-                <div className="mt-4 space-y-2">
-                  <label
-                    htmlFor="custom-target-role-input"
-                    className="block text-xs font-semibold text-slate-700"
-                  >
-                    {isVi
-                      ? "Chức danh / Vị trí Mục tiêu"
-                      : "Target Engineering Role"}
-                  </label>
-                  <input
-                    id="custom-target-role-input"
-                    type="text"
-                    value={customRole}
-                    onChange={(e) => {
-                      setCustomRole(e.target.value);
-                      setErrorMessage(null);
-                    }}
-                    placeholder={
-                      isVi
-                        ? "VD: Senior AI Engineer, Lead DevOps Architect..."
-                        : "e.g. Senior AI Engineer, Lead Cloud Architect..."
-                    }
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                  />
-                  <p className="text-xs text-slate-500">
-                    {isVi
-                      ? "AI sẽ tự động suy luận bộ kỹ năng chuẩn công nghiệp cho vai trò bạn nhập."
-                      : "CareerGap AI automatically infers industry-standard core skills for any custom role."}
-                  </p>
+                <div className="mt-4 space-y-4">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="custom-target-role-input"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      {isVi
+                        ? "Chức danh / Vị trí Mục tiêu"
+                        : "Target Engineering Role"}
+                    </label>
+                    <input
+                      id="custom-target-role-input"
+                      type="text"
+                      value={customRole}
+                      onChange={(e) => {
+                        setCustomRole(e.target.value);
+                        setErrorMessage(null);
+                      }}
+                      placeholder={
+                        isVi
+                          ? "VD: Senior AI Engineer, Lead DevOps Architect..."
+                          : "e.g. Senior AI Engineer, Lead Cloud Architect..."
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                    />
+                    <p className="text-xs text-slate-500">
+                      {isVi
+                        ? "AI sẽ tự động suy luận bộ kỹ năng chuẩn công nghiệp cho vai trò bạn nhập."
+                        : "CareerGap AI automatically infers industry-standard core skills for any custom role."}
+                    </p>
+                  </div>
+
+                  {/* 6-Level Rubric Selector */}
+                  <div className="space-y-1.5">
+                    <span className="block text-xs font-semibold text-slate-700">
+                      {isVi ? "Cấp độ Mục tiêu (Rubric)" : "Target Level (Rubric)"}
+                    </span>
+                    <div
+                      role="radiogroup"
+                      aria-label={isVi ? "Cấp độ mục tiêu" : "Target level"}
+                      className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1 sm:grid-cols-6"
+                    >
+                      {CAREER_LEVELS.map((level) => {
+                        const isSelected = targetLevel === level;
+                        return (
+                          <button
+                            key={level}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            onClick={() => setTargetLevel(level)}
+                            className={`rounded-lg px-2 py-1.5 text-xs font-bold transition-all ${
+                              isSelected
+                                ? "bg-indigo-600 text-white shadow-xs"
+                                : "text-slate-600 hover:bg-white/70 hover:text-slate-900"
+                            }`}
+                          >
+                            {level}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Paste Real Job Description (JD) & AI Parse */}
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="custom-jd-textarea"
+                        className="text-xs font-semibold text-slate-700"
+                      >
+                        {isVi
+                          ? "Dán Mô tả Công việc (JD thực tế)"
+                          : "Paste Real Job Description (JD)"}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleParseJd}
+                        disabled={isParsingJd}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isParsingJd ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5" />
+                        )}
+                        <span>
+                          {isParsingJd
+                            ? isVi
+                              ? "Đang bóc tách..."
+                              : "Parsing JD..."
+                            : isVi
+                              ? "Bóc tách JD bằng AI"
+                              : "Parse JD with AI"}
+                        </span>
+                      </button>
+                    </div>
+
+                    <textarea
+                      id="custom-jd-textarea"
+                      rows={4}
+                      value={jdText}
+                      onChange={(e) => {
+                        setJdText(e.target.value);
+                        if (jdParseError) setJdParseError(null);
+                      }}
+                      placeholder={
+                        isVi
+                          ? "Dán toàn bộ JD (yêu cầu kỹ năng, số năm kinh nghiệm, quyền lợi...) để AI bóc tách Must-have / Nice-to-have..."
+                          : "Paste the full JD (requirements, years of experience, stack...) to extract Must-have / Nice-to-have skills..."
+                      }
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                    />
+
+                    {jdParseError && (
+                      <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>{jdParseError}</span>
+                      </div>
+                    )}
+
+                    {(mustHaveSkills.length > 0 ||
+                      niceToHaveSkills.length > 0 ||
+                      minYearsExperience !== null) && (
+                      <div className="space-y-3 rounded-lg border border-indigo-100 bg-white p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-900/70">
+                            {isVi
+                              ? "Yêu cầu đã bóc tách (có thể chỉnh sửa)"
+                              : "Extracted Requirements (Editable)"}
+                          </span>
+                          {minYearsExperience !== null && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-inset ring-amber-200">
+                              <Clock className="h-3 w-3" />
+                              <span>
+                                {isVi
+                                  ? `>= ${minYearsExperience} năm kinh nghiệm`
+                                  : `${minYearsExperience}+ years exp`}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Must-have Skills */}
+                        <div className="space-y-1.5">
+                          <p className="text-[11px] font-bold text-slate-700">
+                            {isVi
+                              ? "Must-have (Điều kiện cần)"
+                              : "Must-have (Required)"}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {mustHaveSkills.map((skill) => (
+                              <span
+                                key={`must-${skill}`}
+                                className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-800 ring-1 ring-inset ring-indigo-200"
+                              >
+                                <span>{skill}</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleRemoveMustHaveSkill(skill)
+                                  }
+                                  aria-label={`Remove ${skill}`}
+                                  className="rounded-xs text-indigo-500 hover:text-indigo-900"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                          <div className="flex gap-1.5">
+                            <input
+                              type="text"
+                              value={newMustHaveInput}
+                              onChange={(e) =>
+                                setNewMustHaveInput(e.target.value)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  handleAddMustHaveSkill();
+                                }
+                              }}
+                              placeholder={
+                                isVi
+                                  ? "Thêm kỹ năng Must-have..."
+                                  : "Add must-have skill..."
+                              }
+                              className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleAddMustHaveSkill}
+                              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                            >
+                              <Plus className="h-3 w-3" />
+                              <span>{isVi ? "Thêm" : "Add"}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Nice-to-have Skills */}
+                        <div className="space-y-1.5">
+                          <p className="text-[11px] font-bold text-slate-700">
+                            {isVi
+                              ? "Nice-to-have (Điểm cộng)"
+                              : "Nice-to-have (Bonus)"}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {niceToHaveSkills.map((skill) => (
+                              <span
+                                key={`nice-${skill}`}
+                                className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200"
+                              >
+                                <span>{skill}</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleRemoveNiceToHaveSkill(skill)
+                                  }
+                                  aria-label={`Remove ${skill}`}
+                                  className="rounded-xs text-emerald-600 hover:text-emerald-900"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                          <div className="flex gap-1.5">
+                            <input
+                              type="text"
+                              value={newNiceToHaveInput}
+                              onChange={(e) =>
+                                setNewNiceToHaveInput(e.target.value)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  handleAddNiceToHaveSkill();
+                                }
+                              }}
+                              placeholder={
+                                isVi
+                                  ? "Thêm kỹ năng Nice-to-have..."
+                                  : "Add nice-to-have skill..."
+                              }
+                              className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleAddNiceToHaveSkill}
+                              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                            >
+                              <Plus className="h-3 w-3" />
+                              <span>{isVi ? "Thêm" : "Add"}</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </section>
@@ -1302,9 +1666,16 @@ export function CareerGapStudio({
                         <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
                           {t.careerGap.matchScore}
                         </p>
-                        <h2 className="truncate text-lg font-bold text-white sm:text-xl">
-                          {activeAnalysis.targetRole}
-                        </h2>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="truncate text-lg font-bold text-white sm:text-xl">
+                            {activeAnalysis.targetRole}
+                          </h2>
+                          {activeAnalysis.targetLevel && (
+                            <span className="inline-flex shrink-0 items-center rounded-full border border-indigo-400/35 bg-indigo-500/20 px-2.5 py-0.5 text-xs font-bold text-indigo-200">
+                              {activeAnalysis.targetLevel}
+                            </span>
+                          )}
+                        </div>
                         {activeAnalysis.job && (
                           <Link
                             href={`/it-jobs/${activeAnalysis.job.slug}`}
