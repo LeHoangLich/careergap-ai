@@ -4,6 +4,7 @@ import { parseJson, parseJsonArray, prisma } from "@/lib/db";
 import {
   extractSkillsFromText,
   sanitizeResourceUrl,
+  type GapAiProvider,
   type RoadmapMilestone,
 } from "@/lib/gap-analyzer";
 
@@ -65,7 +66,7 @@ export async function GET(request: Request) {
           : [],
       }),
     ),
-    provider: record.provider as "gemini" | "openai" | "mock",
+    provider: record.provider as GapAiProvider,
     createdAt: record.createdAt,
     job: record.job,
   }));

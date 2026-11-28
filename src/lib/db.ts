@@ -17,7 +17,8 @@ export function parseJson<T>(raw: string | null | undefined, fallback: T): T {
   }
 
   try {
-    return JSON.parse(raw) as T;
+    const parsed = JSON.parse(raw) as T | null;
+    return parsed ?? fallback;
   } catch {
     return fallback;
   }

@@ -263,7 +263,10 @@ function getScoreTheme(score: number) {
   };
 }
 
-function getProviderLabel(provider: "gemini" | "openai" | "mock"): string {
+function getProviderLabel(
+  provider: "deepseek" | "gemini" | "openai" | "mock",
+): string {
+  if (provider === "deepseek") return "DeepSeek AI";
   if (provider === "gemini") return "Gemini AI";
   if (provider === "openai") return "OpenAI";
   return "Smart AI Engine";
