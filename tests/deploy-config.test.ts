@@ -45,6 +45,7 @@ describe("Deployment configurations and runbook", () => {
     expect(raw).toMatch(/startCommand:\s*npm run start/);
     expect(raw).toMatch(/key:\s*DATABASE_URL\r?\n\s+sync:\s*false/);
     expect(raw).toMatch(/key:\s*DIRECT_URL\r?\n\s+sync:\s*false/);
+    expect(raw).toMatch(/key:\s*SESSION_SECRET\r?\n\s+sync:\s*false/);
     expect(raw).toMatch(/key:\s*DEEPSEEK_API_KEY\r?\n\s+sync:\s*false/);
   });
 
@@ -67,5 +68,6 @@ describe("Deployment configurations and runbook", () => {
     expect(content).toContain("Vercel");
     expect(content).toContain("Render");
     expect(content).toContain("/api/health");
+    expect(content).toContain("SESSION_SECRET");
   });
 });

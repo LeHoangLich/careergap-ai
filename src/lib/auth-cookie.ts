@@ -1,5 +1,14 @@
 import { cookies } from "next/headers";
-import { AUTH_COOKIE } from "@/lib/i18n";
+import { isValidAnonSessionId, verifySessionToken } from "@/lib/auth";
+import { parseJsonArray, prisma } from "@/lib/db";
+import { ANON_SESSION_COOKIE, AUTH_COOKIE } from "@/lib/i18n";
+
+export interface AuthenticatedUser {
+  id: string;
+  email: string;
+  name: string;
+  skills: string[];
+}
 
 function safeDecodeCookieValue(raw: string): string {
   try {
@@ -49,4 +58,42 @@ export async function readAuthCookieFromRequest(
   request?: Request,
 ): Promise<string | null> {
   return readCookieFromRequest(AUTH_COOKIE, request);
+}
+
+export async function getAuthenticatedUser(
+  request?: Request,
+): Promise<AuthenticatedUser | null> {
+  const rawToken = await readAuthCookieFromRequest(request);
+  const payload = verifySessionToken(rawToken);
+  if (!payload) {
+    return null;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: payload.userId },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      skills: true,
+    },
+  });
+
+  if (!user) {
+    return null;
+  }
+
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    skills: parseJsonArray(user.skills),
+  };
+}
+
+export async function readAnonSessionId(
+  request?: Request,
+): Promise<string | null> {
+  const value = await readCookieFromRequest(ANON_SESSION_COOKIE, request);
+  return isValidAnonSessionId(value) ? value : null;
 }

@@ -2,6 +2,7 @@ export type Locale = "en" | "vi";
 
 export const LOCALE_COOKIE = "vi_locale";
 export const AUTH_COOKIE = "cg_demo_user";
+export const ANON_SESSION_COOKIE = "cg_anon_session";
 export const HIDE_BANNER_COOKIE = "hide_announcement_banner";
 
 export function parseLocaleCookie(cookieValue?: string | null): Locale {
@@ -59,6 +60,24 @@ export interface Dictionary {
     submitBtn: string;
     thankYou: string;
   };
+  auth: {
+    signInTab: string;
+    registerTab: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
+    signInBtn: string;
+    registerBtn: string;
+    demoBtn: string;
+    orDivider: string;
+    noAccount: string;
+    hasAccount: string;
+    genericError: string;
+    closeLabel: string;
+  };
 }
 
 export const dictionary: Record<Locale, Dictionary> = {
@@ -113,6 +132,24 @@ export const dictionary: Record<Locale, Dictionary> = {
       submitBtn: "Send Feedback",
       thankYou: "Thank you for helping improve CareerGap AI!",
     },
+    auth: {
+      signInTab: "Sign In",
+      registerTab: "Create Account",
+      nameLabel: "Full Name",
+      namePlaceholder: "Nguyen Minh Khoa",
+      emailLabel: "Email",
+      emailPlaceholder: "you@example.com",
+      passwordLabel: "Password",
+      passwordPlaceholder: "At least 8 characters",
+      signInBtn: "Sign In",
+      registerBtn: "Create Account",
+      demoBtn: "1-Click Demo Candidate",
+      orDivider: "or",
+      noAccount: "New to CareerGap AI?",
+      hasAccount: "Already have an account?",
+      genericError: "Authentication failed. Please check your details and try again.",
+      closeLabel: "Close authentication dialog",
+    },
   },
   vi: {
     nav: {
@@ -164,6 +201,24 @@ export const dictionary: Record<Locale, Dictionary> = {
       modalTitle: "Gửi Góp ý của Bạn",
       submitBtn: "Gửi góp ý",
       thankYou: "Cảm ơn bạn đã đóng góp giúp hoàn thiện CareerGap AI!",
+    },
+    auth: {
+      signInTab: "Đăng nhập",
+      registerTab: "Đăng ký",
+      nameLabel: "Họ và tên",
+      namePlaceholder: "Nguyễn Minh Khoa",
+      emailLabel: "Email",
+      emailPlaceholder: "ban@example.com",
+      passwordLabel: "Mật khẩu",
+      passwordPlaceholder: "Tối thiểu 8 ký tự",
+      signInBtn: "Đăng nhập",
+      registerBtn: "Tạo tài khoản",
+      demoBtn: "Dùng thử 1 chạm (Ứng viên Demo)",
+      orDivider: "hoặc",
+      noAccount: "Chưa có tài khoản?",
+      hasAccount: "Đã có tài khoản?",
+      genericError: "Xác thực thất bại. Vui lòng kiểm tra thông tin và thử lại.",
+      closeLabel: "Đóng hộp thoại đăng nhập",
     },
   },
 };

@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { buildSessionCookieOptions } from "@/lib/auth";
 import {
-  readAuthCookieFromRequest,
+  getAuthenticatedUser,
+  readAnonSessionId,
   readCookieFromRequest,
 } from "@/lib/auth-cookie";
 import { parseJsonArray, prisma } from "@/lib/db";
@@ -10,6 +13,7 @@ import {
   validateGapInput,
 } from "@/lib/gap-analyzer";
 import {
+  ANON_SESSION_COOKIE,
   LOCALE_COOKIE,
   parseLocaleCookie,
   type Locale,
@@ -102,17 +106,10 @@ export async function POST(request: Request) {
       ? body.locale
       : parseLocaleCookie(localeCookie);
 
-  const authCookieValue = (await readAuthCookieFromRequest(request))?.trim();
-  const user = authCookieValue
-    ? await prisma.user.findFirst({
-        where: {
-          OR: [
-            { email: authCookieValue.toLowerCase() },
-            { id: authCookieValue },
-          ],
-        },
-      })
-    : null;
+  const user = await getAuthenticatedUser(request);
+  const anonSessionId = user
+    ? null
+    : ((await readAnonSessionId(request)) ?? randomUUID());
 
   try {
     const result = await analyzeCareerGap({
@@ -131,6 +128,7 @@ export async function POST(request: Request) {
     const created = await prisma.careerGapAnalysis.create({
       data: {
         userId: user?.id ?? null,
+        sessionId: anonSessionId,
         jobId: job?.id ?? null,
         targetRole,
         cvText,
@@ -145,7 +143,7 @@ export async function POST(request: Request) {
       },
     });
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         analysis: {
           id: created.id,
@@ -165,6 +163,16 @@ export async function POST(request: Request) {
       },
       { status: 200 },
     );
+
+    if (anonSessionId) {
+      response.cookies.set(
+        ANON_SESSION_COOKIE,
+        anonSessionId,
+        buildSessionCookieOptions(),
+      );
+    }
+
+    return response;
   } catch (error) {
     if (error instanceof GapValidationError) {
       return NextResponse.json(

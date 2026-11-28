@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { readAuthCookieFromRequest } from "@/lib/auth-cookie";
+import {
+  buildSessionCookieOptions,
+  createSessionToken,
+} from "@/lib/auth";
+import { getAuthenticatedUser } from "@/lib/auth-cookie";
 import { parseJsonArray, prisma } from "@/lib/db";
 import { AUTH_COOKIE } from "@/lib/i18n";
 
@@ -15,111 +18,31 @@ const DEFAULT_DEMO_SKILLS = [
   "Git",
   "REST API",
 ];
-const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
-
-const demoLoginSchema = z.object({
-  email: z.string().trim().email("Please provide a valid email address.").optional(),
-  name: z.string().trim().optional(),
-});
 
 export async function GET(request: Request) {
-  const email = (await readAuthCookieFromRequest(request))
-    ?.trim()
-    .toLowerCase();
-  if (!email) {
-    return NextResponse.json({ user: null }, { status: 200 });
-  }
-
-  const user = await prisma.user.findUnique({
-    where: { email },
-  });
-
-  return NextResponse.json(
-    {
-      user: user
-        ? {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            skills: parseJsonArray(user.skills),
-          }
-        : null,
-    },
-    { status: 200 },
-  );
+  const user = await getAuthenticatedUser(request);
+  return NextResponse.json({ user }, { status: 200 });
 }
 
-export async function POST(request: Request) {
-  let rawBody: Record<string, unknown> = {};
-
-  if (request) {
-    const rawText = await request.text();
-    if (rawText.trim().length > 0) {
-      let parsedJson: unknown;
-      try {
-        parsedJson = JSON.parse(rawText);
-      } catch {
-        return NextResponse.json(
-          { error: "Invalid JSON request body." },
-          { status: 400 },
-        );
-      }
-
-      if (
-        !parsedJson ||
-        typeof parsedJson !== "object" ||
-        Array.isArray(parsedJson)
-      ) {
-        return NextResponse.json(
-          { error: "Request body must be a JSON object." },
-          { status: 400 },
-        );
-      }
-
-      rawBody = parsedJson as Record<string, unknown>;
-    }
-  }
-
-  const normalizedInput = {
-    email:
-      typeof rawBody.email === "string" && rawBody.email.trim().length === 0
-        ? undefined
-        : rawBody.email,
-    name:
-      typeof rawBody.name === "string" && rawBody.name.trim().length === 0
-        ? undefined
-        : rawBody.name,
-  };
-
-  const parsed = demoLoginSchema.safeParse(normalizedInput);
-  if (!parsed.success) {
-    const message =
-      parsed.error.issues[0]?.message ?? "Invalid login payload.";
-    return NextResponse.json({ error: message }, { status: 400 });
-  }
-
-  const email = (parsed.data.email ?? DEFAULT_DEMO_EMAIL).toLowerCase();
-  const customName = parsed.data.name;
-  const isDefaultDemoUser = email === DEFAULT_DEMO_EMAIL;
-
+export async function POST() {
   const user = await prisma.user.upsert({
-    where: { email },
-    update: customName ? { name: customName } : {},
-    create: isDefaultDemoUser
-      ? {
-          email: DEFAULT_DEMO_EMAIL,
-          name: customName ?? DEFAULT_DEMO_NAME,
-          role: "candidate",
-          skills: JSON.stringify(DEFAULT_DEMO_SKILLS),
-        }
-      : {
-          email,
-          name: customName ?? (email.split("@")[0] || "Candidate"),
-          role: "candidate",
-          skills: "[]",
-        },
+    where: { email: DEFAULT_DEMO_EMAIL },
+    update: {},
+    create: {
+      email: DEFAULT_DEMO_EMAIL,
+      name: DEFAULT_DEMO_NAME,
+      role: "candidate",
+      skills: JSON.stringify(DEFAULT_DEMO_SKILLS),
+    },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      skills: true,
+    },
   });
 
+  const token = createSessionToken({ userId: user.id, email: user.email });
   const response = NextResponse.json(
     {
       user: {
@@ -132,12 +55,7 @@ export async function POST(request: Request) {
     { status: 200 },
   );
 
-  response.cookies.set(AUTH_COOKIE, user.email, {
-    path: "/",
-    sameSite: "lax",
-    maxAge: COOKIE_MAX_AGE_SECONDS,
-  });
-
+  response.cookies.set(AUTH_COOKIE, token, buildSessionCookieOptions());
   return response;
 }
 

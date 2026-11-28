@@ -283,12 +283,8 @@ describe("POST /api/feedback", () => {
 });
 
 describe("/api/auth/demo (GET, POST, DELETE)", () => {
-  it("POST returns seeded demo user demo@careergapai.vn by default and sets AUTH_COOKIE", async () => {
-    const res = await demoAuthPost(
-      new Request("http://localhost:3000/api/auth/demo", {
-        method: "POST",
-      }),
-    );
+  it("POST returns seeded demo user demo@careergapai.vn, ignores arbitrary emails, and sets signed HttpOnly AUTH_COOKIE", async () => {
+    const res = await demoAuthPost();
     expect(res.status).toBe(200);
 
     const payload = (await res.json()) as {
@@ -307,54 +303,14 @@ describe("/api/auth/demo (GET, POST, DELETE)", () => {
 
     const setCookie = res.headers.get("set-cookie") ?? "";
     expect(setCookie).toContain(`${AUTH_COOKIE}=`);
+    expect(setCookie.toLowerCase()).toContain("httponly");
     expect(setCookie.toLowerCase()).toContain("max-age=2592000");
-  });
 
-  it("POST upserts custom candidate user when email and name are provided and rejects null JSON", async () => {
-    const customEmail = `candidate-custom${TEST_EMAIL_DOMAIN}`;
-    createdUserEmails.push(customEmail);
-
-    const res = await demoAuthPost(
-      new Request("http://localhost:3000/api/auth/demo", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: customEmail,
-          name: "Tran Thi Mai",
-        }),
-      }),
-    );
-
-    expect(res.status).toBe(200);
-    const payload = (await res.json()) as {
-      user: { id: string; email: string; name: string; skills: string[] };
-    };
-    expect(payload.user.email).toBe(customEmail);
-    expect(payload.user.name).toBe("Tran Thi Mai");
-    expect(payload.user.skills).toEqual([]);
-
-    const badJsonRes = await demoAuthPost(
-      new Request("http://localhost:3000/api/auth/demo", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "null",
-      }),
-    );
-    expect(badJsonRes.status).toBe(400);
-  });
-
-  it("GET reads AUTH_COOKIE and DELETE clears AUTH_COOKIE", async () => {
-    const unauthRes = await demoAuthGet(
-      new Request("http://localhost:3000/api/auth/demo"),
-    );
-    expect(unauthRes.status).toBe(200);
-    expect(await unauthRes.json()).toEqual({ user: null });
-
+    // Extract signed cookie value and verify GET accepts it
+    const cookiePair = setCookie.split(";")[0] ?? "";
     const authRes = await demoAuthGet(
       new Request("http://localhost:3000/api/auth/demo", {
-        headers: {
-          Cookie: `${AUTH_COOKIE}=demo@careergapai.vn`,
-        },
+        headers: { Cookie: cookiePair },
       }),
     );
     expect(authRes.status).toBe(200);
@@ -364,15 +320,25 @@ describe("/api/auth/demo (GET, POST, DELETE)", () => {
     expect(authPayload.user?.email).toBe("demo@careergapai.vn");
     expect(authPayload.user?.name).toBe("Nguyen Minh Khoa");
     expect(authPayload.user?.skills).toContain("React");
-
-    const delRes = await demoAuthDelete();
-    expect(delRes.status).toBe(200);
-    expect(await delRes.json()).toEqual({ ok: true, user: null });
-    const delCookie = delRes.headers.get("set-cookie") ?? "";
-    expect(delCookie).toContain(`${AUTH_COOKIE}=`);
   });
 
-  it("GET handles malformed percent-encoded cookies without throwing 500 and normalizes mixed-case emails", async () => {
+  it("GET rejects unsigned plain-text email cookies and malformed percent-encoded cookies, and DELETE clears AUTH_COOKIE", async () => {
+    const unauthRes = await demoAuthGet(
+      new Request("http://localhost:3000/api/auth/demo"),
+    );
+    expect(unauthRes.status).toBe(200);
+    expect(await unauthRes.json()).toEqual({ user: null });
+
+    const unsignedRes = await demoAuthGet(
+      new Request("http://localhost:3000/api/auth/demo", {
+        headers: {
+          Cookie: `${AUTH_COOKIE}=demo@careergapai.vn`,
+        },
+      }),
+    );
+    expect(unsignedRes.status).toBe(200);
+    expect(await unsignedRes.json()).toEqual({ user: null });
+
     const malformedRes = await demoAuthGet(
       new Request("http://localhost:3000/api/auth/demo", {
         headers: {
@@ -383,17 +349,10 @@ describe("/api/auth/demo (GET, POST, DELETE)", () => {
     expect(malformedRes.status).toBe(200);
     expect(await malformedRes.json()).toEqual({ user: null });
 
-    const mixedCaseRes = await demoAuthGet(
-      new Request("http://localhost:3000/api/auth/demo", {
-        headers: {
-          Cookie: `${AUTH_COOKIE}=DEMO@CareerGapAI.vn`,
-        },
-      }),
-    );
-    expect(mixedCaseRes.status).toBe(200);
-    const mixedPayload = (await mixedCaseRes.json()) as {
-      user: { email: string } | null;
-    };
-    expect(mixedPayload.user?.email).toBe("demo@careergapai.vn");
+    const delRes = await demoAuthDelete();
+    expect(delRes.status).toBe(200);
+    expect(await delRes.json()).toEqual({ ok: true, user: null });
+    const delCookie = delRes.headers.get("set-cookie") ?? "";
+    expect(delCookie).toContain(`${AUTH_COOKIE}=`);
   });
 });

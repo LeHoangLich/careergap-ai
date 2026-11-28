@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readAuthCookieFromRequest } from "@/lib/auth-cookie";
+import { getAuthenticatedUser, readAnonSessionId } from "@/lib/auth-cookie";
 import { parseJson, parseJsonArray, prisma } from "@/lib/db";
 import {
   extractSkillsFromText,
@@ -11,20 +11,17 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const authCookieValue = (await readAuthCookieFromRequest(request))?.trim();
-  const user = authCookieValue
-    ? await prisma.user.findFirst({
-        where: {
-          OR: [
-            { email: authCookieValue.toLowerCase() },
-            { id: authCookieValue },
-          ],
-        },
-      })
-    : null;
+  const user = await getAuthenticatedUser(request);
+  const anonSessionId = user ? null : await readAnonSessionId(request);
+
+  if (!user && !anonSessionId) {
+    return NextResponse.json({ history: [] }, { status: 200 });
+  }
 
   const records = await prisma.careerGapAnalysis.findMany({
-    where: user ? { userId: user.id } : undefined,
+    where: user
+      ? { userId: user.id }
+      : { userId: null, sessionId: anonSessionId },
     orderBy: { createdAt: "desc" },
     take: 10,
     include: {

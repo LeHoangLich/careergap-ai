@@ -9,13 +9,14 @@ datasource db {
 }
 
 model User {
-  id        String              @id @default(cuid())
-  email     String              @unique
-  name      String
-  role      String              @default("candidate")
-  skills    String              @default("[]") // JSON string array
-  createdAt DateTime            @default(now())
-  analyses  CareerGapAnalysis[]
+  id           String              @id @default(cuid())
+  email        String              @unique
+  name         String
+  passwordHash String?
+  role         String              @default("candidate")
+  skills       String              @default("[]") // JSON string array
+  createdAt    DateTime            @default(now())
+  analyses     CareerGapAnalysis[]
 }
 
 model Company {
@@ -87,6 +88,7 @@ model CareerGapAnalysis {
   id            String   @id @default(cuid())
   userId        String?
   user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sessionId     String?
   jobId         String?
   job           Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
   targetRole    String
@@ -100,6 +102,9 @@ model CareerGapAnalysis {
   roadmap       String   @default("[]") // JSON string of RoadmapMilestone[]
   provider      String   @default("mock") // "gemini" | "openai" | "mock"
   createdAt     DateTime @default(now())
+
+  @@index([userId])
+  @@index([sessionId])
 }
 
 model Feedback {

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Cpu, LogIn, LogOut, Menu, Sparkles, X } from "lucide-react";
+import { AuthModal } from "@/components/AuthModal";
 import { useLanguage } from "@/components/LanguageProvider";
 import { getUserInitials } from "@/lib/ui-helpers";
 
@@ -22,6 +23,7 @@ export function Navbar() {
   const [user, setUser] = useState<DemoUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -67,27 +69,12 @@ export function Navbar() {
     }
   };
 
-  const handleDemoSignIn = async () => {
-    if (authBusy) {
-      return;
-    }
-    setAuthBusy(true);
-    try {
-      const response = await fetch("/api/auth/demo", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      if (response.ok) {
-        const data = (await response.json()) as { user?: DemoUser | null };
-        const signedInUser = data.user ?? null;
-        setUser(signedInUser);
-        emitAuthChange(signedInUser);
-        router.refresh();
-      }
-    } finally {
-      setAuthBusy(false);
-    }
+  const handleAuthenticated = (signedInUser: DemoUser) => {
+    setUser(signedInUser);
+    emitAuthChange(signedInUser);
+    setAuthModalOpen(false);
+    setMobileMenuOpen(false);
+    router.refresh();
   };
 
   const handleSignOut = async () => {
@@ -118,9 +105,6 @@ export function Navbar() {
 
   const isActivePath = (href: string) =>
     pathname === href || (pathname ? pathname.startsWith(`${href}/`) : false);
-
-  const demoSignInLabel =
-    locale === "vi" ? "Đăng nhập Demo" : "Demo Sign In";
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-800 bg-[#0F172A] text-white shadow-sm">
@@ -198,12 +182,12 @@ export function Navbar() {
             ) : (
               <button
                 type="button"
-                onClick={handleDemoSignIn}
+                onClick={() => setAuthModalOpen(true)}
                 disabled={authBusy || !authReady}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-indigo-500 disabled:opacity-60 sm:text-sm"
               >
                 <LogIn className="h-4 w-4 text-emerald-300" />
-                <span>{demoSignInLabel}</span>
+                <span>{t.nav.signIn}</span>
               </button>
             )}
           </div>
@@ -321,17 +305,26 @@ export function Navbar() {
             ) : (
               <button
                 type="button"
-                onClick={handleDemoSignIn}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setAuthModalOpen(true);
+                }}
                 disabled={authBusy || !authReady}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-indigo-500 disabled:opacity-60"
               >
                 <LogIn className="h-4 w-4 text-emerald-300" />
-                <span>{demoSignInLabel}</span>
+                <span>{t.nav.signIn}</span>
               </button>
             )}
           </div>
         </div>
       )}
+
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={handleAuthenticated}
+      />
     </header>
   );
 }

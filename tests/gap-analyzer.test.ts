@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { generateObject } from "ai";
 import { prisma } from "@/lib/db";
-import { AUTH_COOKIE } from "@/lib/i18n";
+import { ANON_SESSION_COOKIE, AUTH_COOKIE } from "@/lib/i18n";
+import { withAiEnv } from "./helpers/env";
 import {
   analyzeCareerGap,
   analyzeGapMock,
@@ -9,6 +11,7 @@ import {
   sanitizeResourceUrl,
   validateGapInput,
 } from "@/lib/gap-analyzer";
+import { POST as demoAuthPost } from "@/app/api/auth/demo/route";
 import { POST as analyzePost } from "@/app/api/career-gap/analyze/route";
 import { GET as historyGet } from "@/app/api/career-gap/history/route";
 
@@ -107,12 +110,7 @@ describe("validateGapInput", () => {
 
 describe("analyzeGapMock & analyzeCareerGap", () => {
   it("computes deterministic mock analysis with matched, weak, and missing skills plus localized roadmap", async () => {
-    const originalGemini = process.env.GEMINI_API_KEY;
-    const originalOpenAi = process.env.OPENAI_API_KEY;
-    delete process.env.GEMINI_API_KEY;
-    delete process.env.OPENAI_API_KEY;
-
-    try {
+    await withAiEnv({}, async () => {
       const result = await analyzeCareerGap({
         targetRole: "Lead C# / .NET Cloud Architect",
         requiredSkills: ["C#", ".NET", "Cloud", "Security", "SQL"],
@@ -136,10 +134,7 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
       expect(result.roadmap.length).toBeGreaterThanOrEqual(3);
       expect(result.roadmap.length).toBeLessThanOrEqual(4);
       expect(result.roadmap[0]?.resources.length).toBeGreaterThan(0);
-    } finally {
-      if (originalGemini !== undefined) process.env.GEMINI_API_KEY = originalGemini;
-      if (originalOpenAi !== undefined) process.env.OPENAI_API_KEY = originalOpenAi;
-    }
+    });
   });
 
   it("infers canonical skills for custom targetRole when requiredSkills is empty", () => {
@@ -157,29 +152,27 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
   });
 
   it("falls back gracefully to mock provider when LLM call fails instead of throwing 500", async () => {
-    const originalGemini = process.env.GEMINI_API_KEY;
-    process.env.GEMINI_API_KEY = "invalid-key-for-offline-fallback-test";
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockRejectedValue(new Error("Simulated network failure"));
 
     try {
-      const result = await analyzeCareerGap({
-        targetRole: "Backend Engineer",
-        requiredSkills: ["Golang", "Kubernetes", "PostgreSQL"],
-        currentSkills: ["Golang"],
-      });
+      await withAiEnv(
+        { GEMINI_API_KEY: "invalid-key-for-offline-fallback-test" },
+        async () => {
+          const result = await analyzeCareerGap({
+            targetRole: "Backend Engineer",
+            requiredSkills: ["Golang", "Kubernetes", "PostgreSQL"],
+            currentSkills: ["Golang"],
+          });
 
-      expect(result.provider).toBe("mock");
-      expect(result.matchedSkills).toEqual(["Golang"]);
-      expect(result.missingSkills).toEqual(["Kubernetes", "PostgreSQL"]);
+          expect(result.provider).toBe("mock");
+          expect(result.matchedSkills).toEqual(["Golang"]);
+          expect(result.missingSkills).toEqual(["Kubernetes", "PostgreSQL"]);
+        },
+      );
     } finally {
       fetchSpy.mockRestore();
-      if (originalGemini === undefined) {
-        delete process.env.GEMINI_API_KEY;
-      } else {
-        process.env.GEMINI_API_KEY = originalGemini;
-      }
     }
   });
 
@@ -198,8 +191,6 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
       "http://localhost:3000/guide",
     );
 
-    const originalGemini = process.env.GEMINI_API_KEY;
-    process.env.GEMINI_API_KEY = "mocked-gemini-key";
     vi.mocked(generateObject).mockResolvedValueOnce({
       object: {
         matchScore: 72,
@@ -263,7 +254,7 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
       },
     } as never);
 
-    try {
+    await withAiEnv({ GEMINI_API_KEY: "mocked-gemini-key" }, async () => {
       const llmResult = await analyzeCareerGap({
         targetRole: "Frontend Engineer",
         requiredSkills: ["React", "Next.js"],
@@ -277,18 +268,10 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
       );
       expect(llmResult.roadmap[1]?.resources[0]?.url).toBe("https://roadmap.sh");
       expect(llmResult.roadmap[2]?.resources[0]?.url).toBe("https://roadmap.sh");
-    } finally {
-      if (originalGemini === undefined) {
-        delete process.env.GEMINI_API_KEY;
-      } else {
-        process.env.GEMINI_API_KEY = originalGemini;
-      }
-    }
+    });
   });
 
   it("uses DeepSeek provider when DEEPSEEK_API_KEY is configured and sanitizes URLs", async () => {
-    const originalDeepseek = process.env.DEEPSEEK_API_KEY;
-    process.env.DEEPSEEK_API_KEY = "mocked-deepseek-key";
     vi.mocked(generateObject).mockResolvedValueOnce({
       object: {
         matchScore: 84,
@@ -322,7 +305,7 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
       },
     } as never);
 
-    try {
+    await withAiEnv({ DEEPSEEK_API_KEY: "mocked-deepseek-key" }, async () => {
       const result = await analyzeCareerGap({
         targetRole: "Backend Engineer",
         requiredSkills: ["TypeScript", "Kubernetes"],
@@ -335,13 +318,7 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
       expect(result.roadmap[0]?.resources[1]?.url).toBe(
         "https://kubernetes.io/docs/home/",
       );
-    } finally {
-      if (originalDeepseek === undefined) {
-        delete process.env.DEEPSEEK_API_KEY;
-      } else {
-        process.env.DEEPSEEK_API_KEY = originalDeepseek;
-      }
-    }
+    });
   });
 });
 
@@ -390,18 +367,21 @@ describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/histo
       }),
     });
 
-    const res = await analyzePost(req);
+    const res = await withAiEnv({}, () => analyzePost(req));
     expect(res.status).toBe(400);
     const data = (await res.json()) as { error?: string };
     expect(typeof data.error).toBe("string");
   });
 
-  it("persists CareerGapAnalysis in SQLite for a seeded job slug and returns parsed history", async () => {
+  it("persists CareerGapAnalysis in DB for authenticated user and isolates history from unauthenticated or other sessions", async () => {
+    const authRes = await demoAuthPost();
+    const authCookiePair = (authRes.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+
     const req = new Request("http://localhost:3000/api/career-gap/analyze", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Cookie: `${AUTH_COOKIE}=demo@careergapai.vn`,
+        Cookie: authCookiePair,
       },
       body: JSON.stringify({
         jobId: "principal-csharp-dotnet-architect-motorola",
@@ -411,7 +391,7 @@ describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/histo
       }),
     });
 
-    const res = await analyzePost(req);
+    const res = await withAiEnv({}, () => analyzePost(req));
     expect(res.status).toBe(200);
 
     const payload = (await res.json()) as {
@@ -441,7 +421,7 @@ describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/histo
     const historyReq = new Request("http://localhost:3000/api/career-gap/history", {
       method: "GET",
       headers: {
-        Cookie: `${AUTH_COOKIE}=demo@careergapai.vn`,
+        Cookie: authCookiePair,
       },
     });
     const historyRes = await historyGet(historyReq);
@@ -471,16 +451,66 @@ describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/histo
     expect(savedItem?.job?.slug).toBe("principal-csharp-dotnet-architect-motorola");
     expect(savedItem?.job?.company.name).toBe("Motorola Solutions");
 
-    // Anonymous history lookup (no AUTH_COOKIE) also returns latest analyses
-    const anonHistoryRes = await historyGet(
+    // Unauthenticated lookup (no cookies) must NOT leak other users' analyses
+    const noCookieHistoryRes = await historyGet(
       new Request("http://localhost:3000/api/career-gap/history"),
     );
-    expect(anonHistoryRes.status).toBe(200);
-    const anonHistoryData = (await anonHistoryRes.json()) as {
+    expect(noCookieHistoryRes.status).toBe(200);
+    expect(await noCookieHistoryRes.json()).toEqual({ history: [] });
+
+    // Unsigned raw email cookie must NOT grant access to demo user's history
+    const unsignedCookieRes = await historyGet(
+      new Request("http://localhost:3000/api/career-gap/history", {
+        headers: { Cookie: `${AUTH_COOKIE}=demo@careergapai.vn` },
+      }),
+    );
+    expect(unsignedCookieRes.status).toBe(200);
+    expect(await unsignedCookieRes.json()).toEqual({ history: [] });
+
+    // Anonymous analysis gets its own cg_anon_session cookie and is isolated from other anon sessions
+    const anonAnalyzeRes = await withAiEnv({}, () =>
+      analyzePost(
+        new Request("http://localhost:3000/api/career-gap/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            targetRole: "Backend Engineer",
+            cvText: `${TEST_MARKER} Anonymous candidate with Node.js and PostgreSQL.`,
+            currentSkills: ["Node.js"],
+          }),
+        }),
+      ),
+    );
+    expect(anonAnalyzeRes.status).toBe(200);
+    const anonAnalyzeData = (await anonAnalyzeRes.json()) as {
+      analysis: { id: string };
+    };
+    createdAnalysisIds.push(anonAnalyzeData.analysis.id);
+
+    const anonCookiePair =
+      (anonAnalyzeRes.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+    expect(anonCookiePair).toContain(`${ANON_SESSION_COOKIE}=`);
+
+    const ownAnonHistory = await historyGet(
+      new Request("http://localhost:3000/api/career-gap/history", {
+        headers: { Cookie: anonCookiePair },
+      }),
+    );
+    const ownAnonData = (await ownAnonHistory.json()) as {
       history: Array<{ id: string }>;
     };
     expect(
-      anonHistoryData.history.some((item) => item.id === payload.analysis.id),
+      ownAnonData.history.some((item) => item.id === anonAnalyzeData.analysis.id),
     ).toBe(true);
+    expect(
+      ownAnonData.history.some((item) => item.id === payload.analysis.id),
+    ).toBe(false);
+
+    const otherAnonHistory = await historyGet(
+      new Request("http://localhost:3000/api/career-gap/history", {
+        headers: { Cookie: `${ANON_SESSION_COOKIE}=${randomUUID()}` },
+      }),
+    );
+    expect(await otherAnonHistory.json()).toEqual({ history: [] });
   });
 });

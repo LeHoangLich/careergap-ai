@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
-import { AUTH_COOKIE } from "@/lib/i18n";
+import { withAiEnv } from "./helpers/env";
 import type { RoadmapMilestone } from "@/lib/gap-analyzer";
+import { POST as demoAuthPost } from "@/app/api/auth/demo/route";
 import { POST as analyzePost } from "@/app/api/career-gap/analyze/route";
 import { GET as historyGet } from "@/app/api/career-gap/history/route";
 import CareerGapPage from "@/app/career-gap/page";
@@ -60,12 +61,11 @@ describe("Career Gap Studio E2E Round-Trip (/career-gap + APIs)", () => {
   });
 
   it("completes full round-trip: POST /api/career-gap/analyze (seeded job + sample CV) -> GET /api/career-gap/history", async () => {
-    const originalGemini = process.env.GEMINI_API_KEY;
-    const originalOpenAi = process.env.OPENAI_API_KEY;
-    delete process.env.GEMINI_API_KEY;
-    delete process.env.OPENAI_API_KEY;
+    await withAiEnv({}, async () => {
+      const authRes = await demoAuthPost();
+      const authCookiePair =
+        (authRes.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
 
-    try {
       const sampleCv = `${E2E_MARKER} Full-Stack & Backend Engineer with 4 years of production experience in TypeScript, React, Next.js, and Python. Familiar with basic Kubernetes cluster deployments.`;
 
       const postReq = new Request(
@@ -74,7 +74,7 @@ describe("Career Gap Studio E2E Round-Trip (/career-gap + APIs)", () => {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Cookie: `${AUTH_COOKIE}=demo@careergapai.vn`,
+            Cookie: authCookiePair,
           },
           body: JSON.stringify({
             jobSlug: "senior-ai-llm-engineer-naver",
@@ -137,7 +137,7 @@ describe("Career Gap Studio E2E Round-Trip (/career-gap + APIs)", () => {
         {
           method: "GET",
           headers: {
-            Cookie: `${AUTH_COOKIE}=demo@careergapai.vn`,
+            Cookie: authCookiePair,
           },
         },
       );
@@ -180,12 +180,7 @@ describe("Career Gap Studio E2E Round-Trip (/career-gap + APIs)", () => {
       expect(saved?.roadmap[0]?.title).toBe(analysis.roadmap[0]?.title);
       expect(saved?.job?.slug).toBe("senior-ai-llm-engineer-naver");
       expect(saved?.job?.company.name).toBe("NAVER Vietnam");
-    } finally {
-      if (originalGemini !== undefined)
-        process.env.GEMINI_API_KEY = originalGemini;
-      if (originalOpenAi !== undefined)
-        process.env.OPENAI_API_KEY = originalOpenAi;
-    }
+    });
   });
 
   it("supports custom target role round-trip in Vietnamese locale and client PDF text extraction", async () => {
@@ -203,7 +198,7 @@ describe("Career Gap Studio E2E Round-Trip (/career-gap + APIs)", () => {
       },
     );
 
-    const customRes = await analyzePost(customReq);
+    const customRes = await withAiEnv({}, () => analyzePost(customReq));
     expect(customRes.status).toBe(200);
 
     const customData = (await customRes.json()) as {
