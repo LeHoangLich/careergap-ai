@@ -253,6 +253,35 @@ describe("input hash caching & Neon rate limiting", () => {
       createdAnalysisIds.push(data3.analysis.id);
       expect(data3.analysis.cached).toBe(false);
       expect(mockedGenerate).toHaveBeenCalledTimes(2);
+
+      // Different session/account submitting the exact same input as `payload`:
+      // saves AI call (cached: true), clones own row, and deducts its own quota
+      const otherIp = makeUniqueTestIp();
+      const crossRes = await analyzePost(
+        new Request("http://localhost:3000/api/career-gap/analyze", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-for": otherIp,
+          },
+          body: JSON.stringify(payload),
+        }),
+      );
+      expect(crossRes.status).toBe(200);
+      const crossData = (await crossRes.json()) as {
+        analysis: { id: string; cached: boolean };
+        rateLimit: { limit: number; remaining: number };
+      };
+      createdAnalysisIds.push(crossData.analysis.id);
+      expect(crossData.analysis.cached).toBe(true);
+      expect(crossData.analysis.id).not.toBe(data1.analysis.id);
+      expect(crossData.rateLimit.limit).toBe(5);
+      expect(crossData.rateLimit.remaining).toBe(4);
+      expect(mockedGenerate).toHaveBeenCalledTimes(2);
+
+      await prisma.apiRateLimit.deleteMany({
+        where: { key: `ip:${hashIp(otherIp)}` },
+      });
     });
   });
 

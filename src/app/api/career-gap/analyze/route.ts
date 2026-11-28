@@ -266,40 +266,6 @@ export async function POST(request: Request) {
       );
     }
 
-    if (sharedCached) {
-      const cloned = await prisma.careerGapAnalysis.create({
-        data: {
-          userId: user?.id ?? null,
-          sessionId: anonSessionId,
-          jobId: job?.id ?? null,
-          targetRole,
-          cvText,
-          currentSkills: sharedCached.currentSkills,
-          matchScore: sharedCached.matchScore,
-          matchedSkills: sharedCached.matchedSkills,
-          missingSkills: sharedCached.missingSkills,
-          weakSkills: sharedCached.weakSkills,
-          skillAssessments: sharedCached.skillAssessments,
-          summary: sharedCached.summary,
-          roadmap: sharedCached.roadmap,
-          provider: sharedCached.provider,
-          inputHash,
-        },
-      });
-      const rateLimit = await getAnalyzeRateLimitStatus({
-        userId: user?.id ?? null,
-        ip: clientIp,
-      });
-
-      return attachAnonCookieIfNeeded(
-        NextResponse.json(
-          { analysis: parseCachedAnalysisPayload(cloned, job), rateLimit },
-          { status: 200 },
-        ),
-        anonSessionId,
-      );
-    }
-
     const rate = await consumeAnalyzeRateLimit({
       userId: user?.id ?? null,
       ip: clientIp,
@@ -327,6 +293,43 @@ export async function POST(request: Request) {
             "Retry-After": String(rate.retryAfterSeconds),
           },
         },
+      );
+    }
+
+    if (sharedCached) {
+      const cloned = await prisma.careerGapAnalysis.create({
+        data: {
+          userId: user?.id ?? null,
+          sessionId: anonSessionId,
+          jobId: job?.id ?? null,
+          targetRole,
+          cvText,
+          currentSkills: sharedCached.currentSkills,
+          matchScore: sharedCached.matchScore,
+          matchedSkills: sharedCached.matchedSkills,
+          missingSkills: sharedCached.missingSkills,
+          weakSkills: sharedCached.weakSkills,
+          skillAssessments: sharedCached.skillAssessments,
+          summary: sharedCached.summary,
+          roadmap: sharedCached.roadmap,
+          provider: sharedCached.provider,
+          inputHash,
+        },
+      });
+
+      return attachAnonCookieIfNeeded(
+        NextResponse.json(
+          {
+            analysis: parseCachedAnalysisPayload(cloned, job),
+            rateLimit: {
+              limit: rate.limit,
+              remaining: rate.remaining,
+              retryAfterSeconds: rate.retryAfterSeconds,
+            },
+          },
+          { status: 200 },
+        ),
+        anonSessionId,
       );
     }
 
