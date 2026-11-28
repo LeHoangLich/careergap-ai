@@ -48,7 +48,7 @@ async function readAuthCookie(request?: Request): Promise<string | undefined> {
   return undefined;
 }
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   const email = (await readAuthCookie(request))?.trim();
   if (!email) {
     return NextResponse.json({ user: null }, { status: 200 });
@@ -73,7 +73,7 @@ export async function GET(request?: Request) {
   );
 }
 
-export async function POST(request?: Request) {
+export async function POST(request: Request) {
   let rawBody: Record<string, unknown> = {};
 
   if (request) {

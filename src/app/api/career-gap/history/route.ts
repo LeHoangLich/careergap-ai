@@ -35,7 +35,7 @@ async function readAuthCookie(request?: Request): Promise<string | undefined> {
   return undefined;
 }
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   const authCookieValue = await readAuthCookie(request);
   const user = authCookieValue
     ? await prisma.user.findFirst({
