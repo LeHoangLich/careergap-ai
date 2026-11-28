@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id        String              @id @default(cuid())
+  email     String              @unique
+  name      String
+  role      String              @default("candidate")
+  skills    String              @default("[]") // JSON string array
+  createdAt DateTime            @default(now())
+  analyses  CareerGapAnalysis[]
+}
+
+model Company {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  name           String
+  logoText       String
+  logoColor      String   @default("#4F46E5")
+  city           String
+  country        String   @default("Vietnam")
+  industry       String
+  companySize    String
+  workingDays    String   @default("Monday - Friday")
+  overtimePolicy String   @default("No OT")
+  description    String
+  skills         String   @default("[]") // JSON string array
+  isTopEmployer  Boolean  @default(false)
+  rating         Float    @default(4.5)
+  createdAt      DateTime @default(now())
+  jobs           Job[]
+}
+
+model Job {
+  id           String              @id @default(cuid())
+  slug         String              @unique
+  title        String
+  companyId    String
+  company      Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  city         String              // "Ho Chi Minh" | "Ha Noi" | "Da Nang" | "Remote"
+  citySlug     String              // "ho-chi-minh" | "ha-noi" | "da-nang" | "remote"
+  workMode     String              @default("Hybrid") // "At Office" | "Hybrid" | "Remote"
+  salaryMin    Int
+  salaryMax    Int
+  currency     String              @default("USD")
+  level        String              // "Junior" | "Mid-Senior" | "Senior" | "Lead"
+  skills       String              @default("[]") // JSON string array of canonical skill names
+  skillSlugs   String              @default("[]") // JSON string array of formatSeoQuery(skill)
+  summary      String
+  description  String
+  requirements String              @default("[]") // JSON string array of bullet strings
+  benefits     String              @default("[]") // JSON string array of bullet strings
+  isHot        Boolean             @default(false)
+  createdAt    DateTime            @default(now())
+  analyses     CareerGapAnalysis[]
+}
+
+model SkillTag {
+  id         String @id @default(cuid())
+  name       String @unique
+  slug       String @unique
+  category   String @default("Skill and Title") // "Skill and Title" | "Expertise"
+  popularity Int    @default(100)
+}
+
+model Article {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  title           String
+  titleVi         String
+  excerpt         String
+  excerptVi       String
+  category        String
+  readTimeMinutes Int      @default(5)
+  featured        Boolean  @default(false)
+  publishedAt     DateTime @default(now())
+}
+
+model CareerGapAnalysis {
+  id            String   @id @default(cuid())
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  jobId         String?
+  job           Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  targetRole    String
+  cvText        String   @default("")
+  currentSkills String   @default("[]") // JSON string array
+  matchScore    Int
+  matchedSkills String   @default("[]") // JSON string array
+  missingSkills String   @default("[]") // JSON string array
+  weakSkills    String   @default("[]") // JSON string array
+  summary       String
+  roadmap       String   @default("[]") // JSON string of RoadmapMilestone[]
+  provider      String   @default("mock") // "gemini" | "openai" | "mock"
+  createdAt     DateTime @default(now())
+}
+
+model Feedback {
+  id        String   @id @default(cuid())
+  topic     String
+  email     String
+  rating    Int      @default(5)
+  detail    String
+  createdAt DateTime @default(now())
+}

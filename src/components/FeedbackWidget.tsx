@@ -1,0 +1,403 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  MessageSquare,
+  Star,
+  X,
+} from "lucide-react";
+import {
+  FEEDBACK_TOPICS,
+  validateFeedbackInput,
+  type FeedbackTopic,
+  type FeedbackValidationErrors,
+} from "@/lib/ui-helpers";
+import { useLanguage } from "@/components/LanguageProvider";
+
+const TOPIC_LABELS_VI: Record<FeedbackTopic, string> = {
+  "Bug Report": "Báo lỗi",
+  "Feature Request": "Đề xuất tính năng",
+  "AI Accuracy": "Độ chính xác AI",
+  General: "Chung",
+};
+
+export function FeedbackWidget() {
+  const { locale, t } = useLanguage();
+
+  const [isOpen, setIsOpen] = useState(false);
+  const [topic, setTopic] = useState<FeedbackTopic>("General");
+  const [rating, setRating] = useState<number>(5);
+  const [hoverRating, setHoverRating] = useState<number>(0);
+  const [email, setEmail] = useState<string>("");
+  const [detail, setDetail] = useState<string>("");
+  const [errors, setErrors] = useState<FeedbackValidationErrors>({});
+  const [serverError, setServerError] = useState<string>("");
+  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [submitted, setSubmitted] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    const handleAuthChanged = (event: Event) => {
+      const customEvent = event as CustomEvent<{ email?: string } | null>;
+      const nextEmail = customEvent.detail?.email;
+      if (nextEmail) {
+        setEmail((prev) => (prev.trim().length === 0 ? nextEmail : prev));
+      }
+    };
+
+    window.addEventListener("cg-auth-changed", handleAuthChanged);
+    return () => {
+      window.removeEventListener("cg-auth-changed", handleAuthChanged);
+    };
+  }, []);
+
+  const resetForm = () => {
+    setTopic("General");
+    setRating(5);
+    setHoverRating(0);
+    setDetail("");
+    setErrors({});
+    setServerError("");
+    setSubmitted(false);
+  };
+
+  const handleOpen = () => {
+    setServerError("");
+    setErrors({});
+    setIsOpen(true);
+  };
+
+  const handleClose = () => {
+    setIsOpen(false);
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setServerError("");
+
+    const validation = validateFeedbackInput(
+      { topic, email, rating, detail },
+      locale,
+    );
+
+    if (!validation.valid) {
+      setErrors(validation.errors);
+      return;
+    }
+
+    setErrors({});
+    setSubmitting(true);
+
+    try {
+      const response = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic,
+          email: email.trim(),
+          rating,
+          detail: detail.trim(),
+        }),
+      });
+
+      if (response.status === 201 || response.ok) {
+        setSubmitted(true);
+        return;
+      }
+
+      const payload = (await response.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+      setServerError(
+        payload?.error ??
+          (locale === "vi"
+            ? "Không thể gửi góp ý lúc này. Vui lòng thử lại."
+            : "Unable to submit feedback right now. Please try again."),
+      );
+    } catch {
+      setServerError(
+        locale === "vi"
+          ? "Lỗi kết nối mạng. Vui lòng thử lại."
+          : "Network error while sending feedback. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const activeStars = hoverRating || rating;
+
+  return (
+    <>
+      {/* Vertical Floating Feedback Tab */}
+      <button
+        type="button"
+        onClick={handleOpen}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        className="fixed top-1/2 right-0 z-40 flex -translate-y-1/2 items-center gap-1.5 rounded-l-xl bg-indigo-600 px-2.5 py-3.5 text-xs font-semibold tracking-wide text-white shadow-lg transition-all [writing-mode:vertical-rl] rotate-180 hover:bg-indigo-500 hover:pr-3 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+      >
+        <MessageSquare className="h-3.5 w-3.5 rotate-90 text-emerald-300" />
+        <span>{t.feedback.tabLabel}</span>
+      </button>
+
+      {/* Accessible Feedback Modal */}
+      {isOpen && (
+        <div
+          onClick={handleClose}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="feedback-modal-title"
+            onClick={(event) => event.stopPropagation()}
+            className="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl sm:p-7"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-600">
+                  CareerGap AI
+                </span>
+                <h2
+                  id="feedback-modal-title"
+                  className="mt-1.5 text-xl font-bold text-slate-900"
+                >
+                  {t.feedback.modalTitle}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label={locale === "vi" ? "Đóng hộp thoại" : "Close modal"}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {submitted ? (
+              <div className="py-8 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                  <CheckCircle2 className="h-8 w-8" />
+                </div>
+                <p className="mt-4 text-base font-semibold text-slate-900">
+                  {t.feedback.thankYou}
+                </p>
+                <p className="mt-1.5 text-sm text-slate-500">
+                  {locale === "vi"
+                    ? "Ý kiến của bạn giúp chúng tôi nâng cấp trải nghiệm tìm việc IT và phân tích kỹ năng AI."
+                    : "Your input directly helps us improve IT job matching and AI roadmap accuracy."}
+                </p>
+                <div className="mt-6 flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={resetForm}
+                    className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                  >
+                    {locale === "vi" ? "Gửi góp ý khác" : "Send Another"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClose}
+                    className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
+                  >
+                    {locale === "vi" ? "Hoàn tất" : "Done"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+                {serverError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{serverError}</span>
+                  </div>
+                )}
+
+                {/* Topic Pills */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                    {locale === "vi" ? "Chủ đề" : "Topic"}
+                  </label>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {FEEDBACK_TOPICS.map((item) => {
+                      const selected = topic === item;
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setTopic(item)}
+                          aria-pressed={selected}
+                          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                            selected
+                              ? "bg-indigo-600 text-white shadow-xs"
+                              : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60"
+                          }`}
+                        >
+                          {locale === "vi" ? TOPIC_LABELS_VI[item] : item}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {errors.topic && (
+                    <p className="mt-1 text-xs font-medium text-rose-600">
+                      {errors.topic}
+                    </p>
+                  )}
+                </div>
+
+                {/* Star Rating (1-5) */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                    {locale === "vi" ? "Mức độ hài lòng" : "Rating"}
+                  </label>
+                  <div
+                    className="mt-1.5 flex items-center gap-1.5"
+                    onMouseLeave={() => setHoverRating(0)}
+                  >
+                    {[1, 2, 3, 4, 5].map((star) => {
+                      const filled = star <= activeStars;
+                      return (
+                        <button
+                          key={star}
+                          type="button"
+                          onMouseEnter={() => setHoverRating(star)}
+                          onClick={() => setRating(star)}
+                          aria-label={`${star} ${star === 1 ? "star" : "stars"}`}
+                          aria-pressed={rating === star}
+                          className="rounded-lg p-1 transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          <Star
+                            className={`h-6 w-6 transition-colors ${
+                              filled
+                                ? "fill-amber-400 text-amber-400"
+                                : "text-slate-300"
+                            }`}
+                          />
+                        </button>
+                      );
+                    })}
+                    <span className="ml-2 text-xs font-medium text-slate-500">
+                      {rating}/5
+                    </span>
+                  </div>
+                  {errors.rating && (
+                    <p className="mt-1 text-xs font-medium text-rose-600">
+                      {errors.rating}
+                    </p>
+                  )}
+                </div>
+
+                {/* Email Input */}
+                <div>
+                  <label
+                    htmlFor="feedback-email"
+                    className="block text-xs font-semibold uppercase tracking-wider text-slate-600"
+                  >
+                    Email
+                  </label>
+                  <input
+                    id="feedback-email"
+                    type="email"
+                    value={email}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      if (errors.email) {
+                        setErrors((prev) => ({ ...prev, email: undefined }));
+                      }
+                    }}
+                    placeholder="developer@example.com"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  />
+                  {errors.email && (
+                    <p className="mt-1 text-xs font-medium text-rose-600">
+                      {errors.email}
+                    </p>
+                  )}
+                </div>
+
+                {/* Detail Textarea */}
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="feedback-detail"
+                      className="block text-xs font-semibold uppercase tracking-wider text-slate-600"
+                    >
+                      {locale === "vi" ? "Chi tiết góp ý" : "Details"}
+                    </label>
+                    <span className="text-xs text-slate-400">
+                      {detail.trim().length}/1000
+                    </span>
+                  </div>
+                  <textarea
+                    id="feedback-detail"
+                    rows={4}
+                    value={detail}
+                    onChange={(event) => {
+                      setDetail(event.target.value);
+                      if (errors.detail) {
+                        setErrors((prev) => ({ ...prev, detail: undefined }));
+                      }
+                    }}
+                    placeholder={
+                      locale === "vi"
+                        ? "Chia sẻ trải nghiệm hoặc đề xuất cải thiện (tối thiểu 5 ký tự)..."
+                        : "Tell us what worked well or how we can improve (min 5 characters)..."
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  />
+                  {errors.detail && (
+                    <p className="mt-1 text-xs font-medium text-rose-600">
+                      {errors.detail}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleClose}
+                    className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                  >
+                    {locale === "vi" ? "Hủy" : "Cancel"}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500 disabled:opacity-60"
+                  >
+                    {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                    <span>{t.feedback.submitBtn}</span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
