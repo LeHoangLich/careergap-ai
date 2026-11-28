@@ -29,6 +29,9 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import type { GapAnalysisResult, RoadmapMilestone } from "@/lib/gap-analyzer";
 import { formatDisplayDate, formatSalaryRange } from "@/lib/job-filters";
+import { mergePendingCustomSkills } from "@/lib/ui-helpers";
+
+export { mergePendingCustomSkills };
 
 export interface StudioJobOption {
   id: string;
@@ -402,26 +405,13 @@ export function CareerGapStudio({
     const raw = customSkillInput.trim();
     if (!raw) return;
 
-    const parts = raw
-      .split(",")
-      .map((part) => part.trim())
-      .filter(Boolean);
-
-    if (parts.length === 0) return;
+    const merged = mergePendingCustomSkills(currentSkills, raw);
+    if (merged.length === currentSkills.length && raw.replace(/,/g, "").trim() === "") {
+      return;
+    }
 
     setErrorMessage(null);
-    setCurrentSkills((prev) => {
-      const next = [...prev];
-      for (const skill of parts) {
-        const exists = next.some(
-          (existing) => existing.toLowerCase() === skill.toLowerCase(),
-        );
-        if (!exists) {
-          next.push(skill);
-        }
-      }
-      return next;
-    });
+    setCurrentSkills(merged);
     setCustomSkillInput("");
   };
 
@@ -504,6 +494,15 @@ export function CareerGapStudio({
     event.preventDefault();
     if (isAnalyzing) return;
 
+    const effectiveSkills = mergePendingCustomSkills(
+      currentSkills,
+      customSkillInput,
+    );
+    if (customSkillInput.trim()) {
+      setCurrentSkills(effectiveSkills);
+      setCustomSkillInput("");
+    }
+
     setErrorMessage(null);
     setIsAnalyzing(true);
 
@@ -513,13 +512,13 @@ export function CareerGapStudio({
             jobSlug: selectedJob.slug,
             targetRole: selectedJob.title,
             cvText,
-            currentSkills,
+            currentSkills: effectiveSkills,
             locale,
           }
         : {
             targetRole: customRole.trim(),
             cvText,
-            currentSkills,
+            currentSkills: effectiveSkills,
             locale,
           };
 
@@ -1442,28 +1441,33 @@ export function CareerGapStudio({
                                   : "Recommended Learning Resources"}
                               </p>
                               <div className="mt-2 flex flex-col gap-2">
-                                {milestone.resources.map((res, resIdx) => (
-                                  <a
-                                    key={`${idx}-res-${resIdx}`}
-                                    href={res.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs transition-all hover:border-indigo-300 hover:shadow-2xs"
-                                  >
-                                    <div className="flex min-w-0 items-center gap-2.5">
-                                      <BookOpen className="h-4 w-4 shrink-0 text-indigo-600" />
-                                      <span className="truncate font-semibold text-slate-800 group-hover:text-indigo-600">
-                                        {res.title}
-                                      </span>
-                                    </div>
-                                    <div className="flex shrink-0 items-center gap-2">
-                                      <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700">
-                                        {res.type}
-                                      </span>
-                                      <ExternalLink className="h-3.5 w-3.5 text-slate-400 group-hover:text-indigo-600" />
-                                    </div>
-                                  </a>
-                                ))}
+                                {milestone.resources.map((res, resIdx) => {
+                                  const safeHref = /^https?:\/\//i.test(res.url)
+                                    ? res.url
+                                    : "https://roadmap.sh";
+                                  return (
+                                    <a
+                                      key={`${idx}-res-${resIdx}`}
+                                      href={safeHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs transition-all hover:border-indigo-300 hover:shadow-2xs"
+                                    >
+                                      <div className="flex min-w-0 items-center gap-2.5">
+                                        <BookOpen className="h-4 w-4 shrink-0 text-indigo-600" />
+                                        <span className="truncate font-semibold text-slate-800 group-hover:text-indigo-600">
+                                          {res.title}
+                                        </span>
+                                      </div>
+                                      <div className="flex shrink-0 items-center gap-2">
+                                        <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700">
+                                          {res.type}
+                                        </span>
+                                        <ExternalLink className="h-3.5 w-3.5 text-slate-400 group-hover:text-indigo-600" />
+                                      </div>
+                                    </a>
+                                  );
+                                })}
                               </div>
                             </div>
                           )}

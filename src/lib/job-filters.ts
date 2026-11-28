@@ -166,12 +166,7 @@ export function filterSerializedJobs(
   const citySlugFilter = formatCitySlug(filters.city ?? undefined);
   const levelFilter = (filters.level ?? "").trim();
 
-  const qLower = rawQuery.toLowerCase();
-  const qSlug = rawQuery ? formatSeoQuery(rawQuery) : "";
-  const qSpaced = qLower.replace(/-/g, " ").trim();
-  const isShortAlpha = /^[a-z]{1,2}$/.test(qLower);
-
-  return jobs.filter((job) => {
+  const baseFiltered = jobs.filter((job) => {
     if (citySlugFilter && job.citySlug !== citySlugFilter) {
       return false;
     }
@@ -184,10 +179,19 @@ export function filterSerializedJobs(
       return false;
     }
 
-    if (!rawQuery) {
-      return true;
-    }
+    return true;
+  });
 
+  if (!rawQuery) {
+    return baseFiltered;
+  }
+
+  const qLower = rawQuery.toLowerCase();
+  const qSlug = formatSeoQuery(rawQuery);
+  const qSpaced = qLower.replace(/-/g, " ").trim();
+  const isShortAlpha = /^[a-z]{1,2}$/.test(qLower);
+
+  const primaryMatches = baseFiltered.filter((job) => {
     const matchesSkillSlug = job.skillSlugs.some((slug) => {
       const normalized = slug.toLowerCase();
       return (
@@ -224,9 +228,22 @@ export function filterSerializedJobs(
     return (
       matchesTextQuery(job.title, qLower, qSpaced) ||
       matchesTextQuery(job.company.name, qLower, qSpaced) ||
-      matchesTextQuery(job.summary, qLower, qSpaced)
+      matchesTextQuery(job.summary, qLower, qSpaced) ||
+      job.requirements.some((req) => matchesTextQuery(req, qLower, qSpaced))
     );
   });
+
+  if (primaryMatches.length > 0) {
+    return primaryMatches;
+  }
+
+  return baseFiltered.filter((job) =>
+    job.company.skills.some(
+      (s) =>
+        s.toLowerCase() === qLower ||
+        (qSlug.length > 0 && formatSeoQuery(s) === qSlug),
+    ),
+  );
 }
 
 export function buildJobsBoardHref(params: {

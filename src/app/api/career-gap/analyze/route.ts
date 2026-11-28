@@ -1,5 +1,8 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import {
+  readAuthCookieFromRequest,
+  readCookieFromRequest,
+} from "@/lib/auth-cookie";
 import { parseJsonArray, prisma } from "@/lib/db";
 import {
   analyzeCareerGap,
@@ -7,7 +10,6 @@ import {
   validateGapInput,
 } from "@/lib/gap-analyzer";
 import {
-  AUTH_COOKIE,
   LOCALE_COOKIE,
   parseLocaleCookie,
   type Locale,
@@ -23,45 +25,25 @@ interface AnalyzeRequestBody {
   locale?: Locale;
 }
 
-async function readCookieSafe(
-  name: string,
-  request: Request,
-): Promise<string | undefined> {
-  try {
-    const store = await cookies();
-    const value = store.get(name)?.value;
-    if (value) {
-      return decodeURIComponent(value);
-    }
-  } catch {
-    // Called outside Next.js request AsyncLocalStorage (e.g., direct test invocation)
-  }
-
-  const cookieHeader = request.headers.get("cookie");
-  if (!cookieHeader) {
-    return undefined;
-  }
-
-  for (const part of cookieHeader.split(";")) {
-    const [rawKey, ...rest] = part.trim().split("=");
-    if (rawKey === name && rest.length > 0) {
-      return decodeURIComponent(rest.join("=").trim());
-    }
-  }
-
-  return undefined;
-}
-
 export async function POST(request: Request) {
-  let body: AnalyzeRequestBody;
+  let rawBody: unknown;
   try {
-    body = (await request.json()) as AnalyzeRequestBody;
+    rawBody = await request.json();
   } catch {
     return NextResponse.json(
       { error: "Invalid JSON request body." },
       { status: 400 },
     );
   }
+
+  if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+    return NextResponse.json(
+      { error: "Request body must be a JSON object." },
+      { status: 400 },
+    );
+  }
+
+  const body = rawBody as AnalyzeRequestBody;
 
   const jobIdentifier =
     (typeof body.jobId === "string" && body.jobId.trim()) ||
@@ -111,17 +93,21 @@ export async function POST(request: Request) {
           .filter(Boolean)
       : [];
 
-  const localeCookie = await readCookieSafe(LOCALE_COOKIE, request);
+  const localeCookie =
+    (await readCookieFromRequest(LOCALE_COOKIE, request)) ?? undefined;
   const locale: Locale =
     body.locale === "vi" || body.locale === "en"
       ? body.locale
       : parseLocaleCookie(localeCookie);
 
-  const authCookieValue = await readCookieSafe(AUTH_COOKIE, request);
+  const authCookieValue = (await readAuthCookieFromRequest(request))?.trim();
   const user = authCookieValue
     ? await prisma.user.findFirst({
         where: {
-          OR: [{ email: authCookieValue }, { id: authCookieValue }],
+          OR: [
+            { email: authCookieValue.toLowerCase() },
+            { id: authCookieValue },
+          ],
         },
       })
     : null;

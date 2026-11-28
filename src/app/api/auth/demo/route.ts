@@ -1,6 +1,6 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { readAuthCookieFromRequest } from "@/lib/auth-cookie";
 import { parseJsonArray, prisma } from "@/lib/db";
 import { AUTH_COOKIE } from "@/lib/i18n";
 
@@ -22,34 +22,10 @@ const demoLoginSchema = z.object({
   name: z.string().trim().optional(),
 });
 
-async function readAuthCookie(request?: Request): Promise<string | undefined> {
-  try {
-    const store = await cookies();
-    const value = store.get(AUTH_COOKIE)?.value;
-    if (value) {
-      return decodeURIComponent(value);
-    }
-  } catch {
-    // Called outside Next.js request AsyncLocalStorage (e.g., direct test invocation)
-  }
-
-  const cookieHeader = request?.headers?.get("cookie");
-  if (!cookieHeader) {
-    return undefined;
-  }
-
-  for (const part of cookieHeader.split(";")) {
-    const [rawKey, ...rest] = part.trim().split("=");
-    if (rawKey === AUTH_COOKIE && rest.length > 0) {
-      return decodeURIComponent(rest.join("=").trim());
-    }
-  }
-
-  return undefined;
-}
-
 export async function GET(request: Request) {
-  const email = (await readAuthCookie(request))?.trim();
+  const email = (await readAuthCookieFromRequest(request))
+    ?.trim()
+    .toLowerCase();
   if (!email) {
     return NextResponse.json({ user: null }, { status: 200 });
   }

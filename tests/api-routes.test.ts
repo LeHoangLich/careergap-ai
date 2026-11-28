@@ -371,4 +371,29 @@ describe("/api/auth/demo (GET, POST, DELETE)", () => {
     const delCookie = delRes.headers.get("set-cookie") ?? "";
     expect(delCookie).toContain(`${AUTH_COOKIE}=`);
   });
+
+  it("GET handles malformed percent-encoded cookies without throwing 500 and normalizes mixed-case emails", async () => {
+    const malformedRes = await demoAuthGet(
+      new Request("http://localhost:3000/api/auth/demo", {
+        headers: {
+          Cookie: `${AUTH_COOKIE}=%E0%A4%A`,
+        },
+      }),
+    );
+    expect(malformedRes.status).toBe(200);
+    expect(await malformedRes.json()).toEqual({ user: null });
+
+    const mixedCaseRes = await demoAuthGet(
+      new Request("http://localhost:3000/api/auth/demo", {
+        headers: {
+          Cookie: `${AUTH_COOKIE}=DEMO@CareerGapAI.vn`,
+        },
+      }),
+    );
+    expect(mixedCaseRes.status).toBe(200);
+    const mixedPayload = (await mixedCaseRes.json()) as {
+      user: { email: string } | null;
+    };
+    expect(mixedPayload.user?.email).toBe("demo@careergapai.vn");
+  });
 });

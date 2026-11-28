@@ -257,3 +257,38 @@ export function getUserInitials(name?: string | null): string {
   const last = parts[parts.length - 1][0] ?? "";
   return `${first}${last}`.toUpperCase();
 }
+
+export function mergePendingCustomSkills(
+  currentSkills: string[],
+  pendingInput: string,
+): string[] {
+  const merged: string[] = [];
+  const seen = new Set<string>();
+
+  for (const skill of currentSkills) {
+    const trimmed = skill.trim();
+    if (!trimmed) continue;
+    const lower = trimmed.toLowerCase();
+    if (!seen.has(lower)) {
+      seen.add(lower);
+      merged.push(trimmed);
+    }
+  }
+
+  if (typeof pendingInput === "string" && pendingInput.trim().length > 0) {
+    const parts = pendingInput
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+
+    for (const skill of parts) {
+      const lower = skill.toLowerCase();
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        merged.push(skill);
+      }
+    }
+  }
+
+  return merged;
+}

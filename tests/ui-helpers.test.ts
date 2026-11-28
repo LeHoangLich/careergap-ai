@@ -8,6 +8,7 @@ import {
   filterPopularTags,
   getSecondsUntilEndOfDay,
   getUserInitials,
+  mergePendingCustomSkills,
   normalizeCityOption,
   readCookieValue,
   TRENDING_TAGS,
@@ -210,6 +211,19 @@ describe("feedback validation & user helpers", () => {
     expect(getUserInitials("Khoa")).toBe("KH");
     expect(getUserInitials("  ")).toBe("U");
     expect(getUserInitials(null)).toBe("U");
+  });
+
+  it("merges pending custom skill input on submit without case-insensitive duplicates", () => {
+    expect(
+      mergePendingCustomSkills(["React"], "Python, Docker, react"),
+    ).toEqual(["React", "Python", "Docker"]);
+    expect(mergePendingCustomSkills(["TypeScript"], "  ,  ")).toEqual([
+      "TypeScript",
+    ]);
+    expect(mergePendingCustomSkills([], "GraphQL, Redis")).toEqual([
+      "GraphQL",
+      "Redis",
+    ]);
   });
 });
 

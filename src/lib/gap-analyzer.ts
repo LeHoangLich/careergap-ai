@@ -508,6 +508,44 @@ function inferRequiredSkillsFromRole(
   return deduplicateSkills([...mentioned, ...archetype]).slice(0, 6);
 }
 
+export function sanitizeResourceUrl(
+  url: string,
+  fallbackQuery = "developer",
+): string {
+  void fallbackQuery;
+  if (typeof url !== "string") {
+    return "https://roadmap.sh";
+  }
+
+  const trimmed = url.trim();
+  if (!/^https?:\/\//i.test(trimmed)) {
+    return "https://roadmap.sh";
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return trimmed;
+    }
+  } catch {
+    // Malformed URL
+  }
+
+  return "https://roadmap.sh";
+}
+
+function sanitizeRoadmapResources(
+  roadmap: RoadmapMilestone[],
+): RoadmapMilestone[] {
+  return roadmap.map((milestone) => ({
+    ...milestone,
+    resources: milestone.resources.map((resource) => ({
+      ...resource,
+      url: sanitizeResourceUrl(resource.url),
+    })),
+  }));
+}
+
 function getResourceForSkill(
   skill: string,
   locale: "en" | "vi",
@@ -890,6 +928,7 @@ export async function analyzeCareerGap(
 
       return {
         ...object,
+        roadmap: sanitizeRoadmapResources(object.roadmap),
         matchScore: Math.max(0, Math.min(100, Math.round(object.matchScore))),
         extractedCvSkills:
           object.extractedCvSkills.length > 0
@@ -917,6 +956,7 @@ export async function analyzeCareerGap(
 
       return {
         ...object,
+        roadmap: sanitizeRoadmapResources(object.roadmap),
         matchScore: Math.max(0, Math.min(100, Math.round(object.matchScore))),
         extractedCvSkills:
           object.extractedCvSkills.length > 0

@@ -79,6 +79,18 @@ describe("serializeJobRecord & filterSerializedJobs on seeded database", () => {
       );
       expect(hasAiSkill || hasStandaloneAiWord).toBe(true);
     }
+
+    const pytorchMatches = filterSerializedJobs(allJobs, { q: "pytorch" });
+    expect(pytorchMatches.length).toBeGreaterThanOrEqual(1);
+    expect(
+      pytorchMatches.some((j) => j.slug === "mlops-ai-infrastructure-engineer-fpt"),
+    ).toBe(true);
+
+    const kafkaMatches = filterSerializedJobs(allJobs, { q: "kafka" });
+    expect(kafkaMatches.length).toBeGreaterThanOrEqual(1);
+    for (const job of kafkaMatches) {
+      expect(job.company.slug).toBe("grab-vietnam");
+    }
   });
 
   it("combines q, city, and level filters accurately and returns empty array when unmatched", async () => {

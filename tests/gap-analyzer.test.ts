@@ -1,14 +1,24 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
+import { generateObject } from "ai";
 import { prisma } from "@/lib/db";
 import { AUTH_COOKIE } from "@/lib/i18n";
 import {
   analyzeCareerGap,
   analyzeGapMock,
   extractSkillsFromText,
+  sanitizeResourceUrl,
   validateGapInput,
 } from "@/lib/gap-analyzer";
 import { POST as analyzePost } from "@/app/api/career-gap/analyze/route";
 import { GET as historyGet } from "@/app/api/career-gap/history/route";
+
+vi.mock("ai", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("ai")>();
+  return {
+    ...actual,
+    generateObject: vi.fn(actual.generateObject),
+  };
+});
 
 const createdAnalysisIds: string[] = [];
 const TEST_MARKER = "[TEST-GAP-ANALYZER-MARKER]";
@@ -172,9 +182,145 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
       }
     }
   });
+
+  it("sanitizes unsafe or malformed resource URLs via sanitizeResourceUrl and LLM output", async () => {
+    expect(sanitizeResourceUrl("javascript:alert(1)")).toBe("https://roadmap.sh");
+    expect(sanitizeResourceUrl("data:text/html,<script>alert(1)</script>")).toBe(
+      "https://roadmap.sh",
+    );
+    expect(sanitizeResourceUrl("vbscript:msgbox(1)")).toBe("https://roadmap.sh");
+    expect(sanitizeResourceUrl("https://")).toBe("https://roadmap.sh");
+    expect(sanitizeResourceUrl("   ")).toBe("https://roadmap.sh");
+    expect(sanitizeResourceUrl("https://nextjs.org/docs")).toBe(
+      "https://nextjs.org/docs",
+    );
+    expect(sanitizeResourceUrl("  http://localhost:3000/guide  ")).toBe(
+      "http://localhost:3000/guide",
+    );
+
+    const originalGemini = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = "mocked-gemini-key";
+    vi.mocked(generateObject).mockResolvedValueOnce({
+      object: {
+        matchScore: 72,
+        matchedSkills: ["React"],
+        missingSkills: ["Next.js"],
+        weakSkills: [],
+        extractedCvSkills: ["React"],
+        summary: "Good frontend foundation; add Next.js App Router experience.",
+        roadmap: [
+          {
+            phase: "Phase 1 (Weeks 1-2)",
+            title: "Next.js App Router",
+            priority: "High",
+            estimatedHours: 14,
+            skillsCovered: ["Next.js"],
+            actionItems: ["Build a Server Components app"],
+            resources: [
+              {
+                title: "XSS Payload Link",
+                url: "javascript:alert(1)",
+                type: "Docs",
+              },
+              {
+                title: "Official Next.js Docs",
+                url: "https://nextjs.org/docs",
+                type: "Docs",
+              },
+            ],
+          },
+          {
+            phase: "Phase 2 (Weeks 3-4)",
+            title: "Data Fetching & Caching",
+            priority: "Medium",
+            estimatedHours: 12,
+            skillsCovered: ["Next.js"],
+            actionItems: ["Configure ISR and streaming"],
+            resources: [
+              {
+                title: "Data URI Link",
+                url: "data:text/html,<h1>bad</h1>",
+                type: "Course",
+              },
+            ],
+          },
+          {
+            phase: "Phase 3 (Weeks 5-6)",
+            title: "Production Capstone",
+            priority: "Optional",
+            estimatedHours: 16,
+            skillsCovered: ["React", "Next.js"],
+            actionItems: ["Deploy full-stack app"],
+            resources: [
+              {
+                title: "Malformed URL",
+                url: "https://",
+                type: "Project",
+              },
+            ],
+          },
+        ],
+      },
+    } as never);
+
+    try {
+      const llmResult = await analyzeCareerGap({
+        targetRole: "Frontend Engineer",
+        requiredSkills: ["React", "Next.js"],
+        currentSkills: ["React"],
+      });
+
+      expect(llmResult.provider).toBe("gemini");
+      expect(llmResult.roadmap[0]?.resources[0]?.url).toBe("https://roadmap.sh");
+      expect(llmResult.roadmap[0]?.resources[1]?.url).toBe(
+        "https://nextjs.org/docs",
+      );
+      expect(llmResult.roadmap[1]?.resources[0]?.url).toBe("https://roadmap.sh");
+      expect(llmResult.roadmap[2]?.resources[0]?.url).toBe("https://roadmap.sh");
+    } finally {
+      if (originalGemini === undefined) {
+        delete process.env.GEMINI_API_KEY;
+      } else {
+        process.env.GEMINI_API_KEY = originalGemini;
+      }
+    }
+  });
 });
 
 describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/history)", () => {
+  it("returns 400 when request body is JSON null or array on POST /api/career-gap/analyze", async () => {
+    const nullRes = await analyzePost(
+      new Request("http://localhost:3000/api/career-gap/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "null",
+      }),
+    );
+    expect(nullRes.status).toBe(400);
+
+    const arrayRes = await analyzePost(
+      new Request("http://localhost:3000/api/career-gap/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "[]",
+      }),
+    );
+    expect(arrayRes.status).toBe(400);
+  });
+
+  it("handles malformed percent-encoded cookies gracefully on /api/career-gap/history", async () => {
+    const res = await historyGet(
+      new Request("http://localhost:3000/api/career-gap/history", {
+        method: "GET",
+        headers: {
+          Cookie: `${AUTH_COOKIE}=%E0%A4%A`,
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { history?: unknown[] };
+    expect(Array.isArray(data.history)).toBe(true);
+  });
   it("returns 400 when both cvText and currentSkills are empty", async () => {
     const req = new Request("http://localhost:3000/api/career-gap/analyze", {
       method: "POST",

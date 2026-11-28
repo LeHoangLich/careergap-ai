@@ -1,46 +1,23 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { readAuthCookieFromRequest } from "@/lib/auth-cookie";
 import { parseJson, parseJsonArray, prisma } from "@/lib/db";
 import {
   extractSkillsFromText,
+  sanitizeResourceUrl,
   type RoadmapMilestone,
 } from "@/lib/gap-analyzer";
-import { AUTH_COOKIE } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
-async function readAuthCookie(request?: Request): Promise<string | undefined> {
-  try {
-    const store = await cookies();
-    const value = store.get(AUTH_COOKIE)?.value;
-    if (value) {
-      return decodeURIComponent(value);
-    }
-  } catch {
-    // Called outside Next.js request AsyncLocalStorage (e.g., direct test invocation)
-  }
-
-  const cookieHeader = request?.headers?.get("cookie");
-  if (!cookieHeader) {
-    return undefined;
-  }
-
-  for (const part of cookieHeader.split(";")) {
-    const [rawKey, ...rest] = part.trim().split("=");
-    if (rawKey === AUTH_COOKIE && rest.length > 0) {
-      return decodeURIComponent(rest.join("=").trim());
-    }
-  }
-
-  return undefined;
-}
-
 export async function GET(request: Request) {
-  const authCookieValue = await readAuthCookie(request);
+  const authCookieValue = (await readAuthCookieFromRequest(request))?.trim();
   const user = authCookieValue
     ? await prisma.user.findFirst({
         where: {
-          OR: [{ email: authCookieValue }, { id: authCookieValue }],
+          OR: [
+            { email: authCookieValue.toLowerCase() },
+            { id: authCookieValue },
+          ],
         },
       })
     : null;
@@ -77,7 +54,17 @@ export async function GET(request: Request) {
     weakSkills: parseJsonArray(record.weakSkills),
     extractedCvSkills: extractSkillsFromText(record.cvText),
     summary: record.summary,
-    roadmap: parseJson<RoadmapMilestone[]>(record.roadmap, []),
+    roadmap: parseJson<RoadmapMilestone[]>(record.roadmap, []).map(
+      (milestone) => ({
+        ...milestone,
+        resources: Array.isArray(milestone.resources)
+          ? milestone.resources.map((res) => ({
+              ...res,
+              url: sanitizeResourceUrl(res.url),
+            }))
+          : [],
+      }),
+    ),
     provider: record.provider as "gemini" | "openai" | "mock",
     createdAt: record.createdAt,
     job: record.job,
