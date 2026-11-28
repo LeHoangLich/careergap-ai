@@ -51,7 +51,7 @@ Repo đã có sẵn file [`render.yaml`](../render.yaml) cấu hình dịch vụ
    - `DEEPSEEK_API_KEY` *(tùy chọn)*: API key DeepSeek (`deepseek-chat`).
    - `GEMINI_API_KEY` *(tùy chọn)*: API key Google Gemini (có thể để trống nếu chưa dùng).
    - `OPENAI_API_KEY` *(tùy chọn)*: API key OpenAI (có thể để trống nếu chưa dùng).
-4. Nhấn **Apply** để Render build (`npm ci && npx prisma generate && npm run build`) và khởi chạy (`npm run start`).
+4. Nhấn **Apply** để Render build (`npm ci --include=dev && npx prisma generate && npm run build`) và khởi chạy (`npm run start`).
 5. Kiểm tra endpoint health check:
    ```text
    https://<your-render-service>.onrender.com/api/health
