@@ -7,6 +7,7 @@ import {
   type GapAiProvider,
   type RoadmapMilestone,
 } from "@/lib/gap-analyzer";
+import type { SkillAssessment } from "@/lib/scoring-engine";
 
 export const dynamic = "force-dynamic";
 
@@ -39,20 +40,12 @@ export async function GET(request: Request) {
     },
   });
 
-  const history = records.map((record) => ({
-    id: record.id,
-    userId: record.userId,
-    jobId: record.jobId,
-    targetRole: record.targetRole,
-    cvText: record.cvText,
-    currentSkills: parseJsonArray(record.currentSkills),
-    matchScore: record.matchScore,
-    matchedSkills: parseJsonArray(record.matchedSkills),
-    missingSkills: parseJsonArray(record.missingSkills),
-    weakSkills: parseJsonArray(record.weakSkills),
-    extractedCvSkills: extractSkillsFromText(record.cvText),
-    summary: record.summary,
-    roadmap: parseJson<RoadmapMilestone[]>(record.roadmap, []).map(
+  const history = records.map((record) => {
+    const skillAssessments = parseJson<SkillAssessment[]>(
+      record.skillAssessments,
+      [],
+    );
+    const roadmap = parseJson<RoadmapMilestone[]>(record.roadmap, []).map(
       (milestone) => ({
         ...milestone,
         resources: Array.isArray(milestone.resources)
@@ -62,12 +55,40 @@ export async function GET(request: Request) {
             }))
           : [],
       }),
-    ),
-    completedActions: parseJsonArray(record.completedActions),
-    provider: record.provider as GapAiProvider,
-    createdAt: record.createdAt,
-    job: record.job,
-  }));
+    );
+    const totalGapHours =
+      skillAssessments.length > 0
+        ? skillAssessments.reduce(
+            (sum, item) => sum + (Number(item.estimatedGapHours) || 0),
+            0,
+          )
+        : roadmap.reduce(
+            (sum, item) => sum + (Number(item.estimatedHours) || 0),
+            0,
+          );
+
+    return {
+      id: record.id,
+      userId: record.userId,
+      jobId: record.jobId,
+      targetRole: record.targetRole,
+      cvText: record.cvText,
+      currentSkills: parseJsonArray(record.currentSkills),
+      matchScore: record.matchScore,
+      matchedSkills: parseJsonArray(record.matchedSkills),
+      missingSkills: parseJsonArray(record.missingSkills),
+      weakSkills: parseJsonArray(record.weakSkills),
+      skillAssessments,
+      totalGapHours,
+      extractedCvSkills: extractSkillsFromText(record.cvText),
+      summary: record.summary,
+      roadmap,
+      completedActions: parseJsonArray(record.completedActions),
+      provider: record.provider as GapAiProvider,
+      createdAt: record.createdAt,
+      job: record.job,
+    };
+  });
 
   return NextResponse.json({ history }, { status: 200 });
 }

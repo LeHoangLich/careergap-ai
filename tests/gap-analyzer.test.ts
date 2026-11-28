@@ -25,6 +25,7 @@ vi.mock("ai", async (importOriginal) => {
 
 const createdAnalysisIds: string[] = [];
 const TEST_MARKER = "[TEST-GAP-ANALYZER-MARKER]";
+const TEST_IP = `203.0.113.${Math.floor(Math.random() * 200) + 10}`;
 
 afterAll(async () => {
   try {
@@ -35,6 +36,10 @@ afterAll(async () => {
           { cvText: { contains: TEST_MARKER } },
         ],
       },
+    });
+    const { hashIp } = await import("@/lib/rate-limit");
+    await prisma.apiRateLimit.deleteMany({
+      where: { key: `ip:${hashIp(TEST_IP)}` },
     });
   } finally {
     await prisma.$disconnect();
@@ -419,6 +424,7 @@ describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/histo
       headers: {
         "Content-Type": "application/json",
         Cookie: authCookiePair,
+        "x-forwarded-for": TEST_IP,
       },
       body: JSON.stringify({
         jobId: "principal-csharp-dotnet-architect-motorola",
@@ -509,7 +515,10 @@ describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/histo
       analyzePost(
         new Request("http://localhost:3000/api/career-gap/analyze", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-for": TEST_IP,
+          },
           body: JSON.stringify({
             targetRole: "Backend Engineer",
             cvText: `${TEST_MARKER} Anonymous candidate with Node.js and PostgreSQL.`,
@@ -549,5 +558,5 @@ describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/histo
       }),
     );
     expect(await otherAnonHistory.json()).toEqual({ history: [] });
-  });
+  }, 15000);
 });

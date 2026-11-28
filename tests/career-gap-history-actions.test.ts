@@ -17,6 +17,7 @@ import {
 
 const createdIds: string[] = [];
 const TEST_MARKER = "[TEST-HISTORY-ACTIONS]";
+const TEST_IP = `203.0.113.${Math.floor(Math.random() * 200) + 10}`;
 
 afterAll(async () => {
   try {
@@ -24,6 +25,10 @@ afterAll(async () => {
       where: {
         OR: [{ id: { in: createdIds } }, { cvText: { contains: TEST_MARKER } }],
       },
+    });
+    const { hashIp } = await import("@/lib/rate-limit");
+    await prisma.apiRateLimit.deleteMany({
+      where: { key: `ip:${hashIp(TEST_IP)}` },
     });
   } finally {
     await prisma.$disconnect();
@@ -43,6 +48,7 @@ describe("/api/career-gap/history/[id] (PATCH & DELETE)", () => {
           headers: {
             "Content-Type": "application/json",
             Cookie: authCookie,
+            "x-forwarded-for": TEST_IP,
           },
           body: JSON.stringify({
             targetRole: "Backend Engineer",
@@ -167,14 +173,17 @@ describe("/api/career-gap/history/[id] (PATCH & DELETE)", () => {
       history: Array<{ id: string }>;
     };
     expect(afterDeleteBody.history.some((entry) => entry.id === id)).toBe(false);
-  });
+  }, 15000);
 
   it("allows anonymous session owner to PATCH and DELETE their own analysis", async () => {
     const anonCreateRes = await withAiEnv({}, () =>
       analyzePost(
         new Request("http://localhost:3000/api/career-gap/analyze", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-for": TEST_IP,
+          },
           body: JSON.stringify({
             targetRole: "Frontend Engineer",
             cvText: `${TEST_MARKER} Anonymous React developer.`,

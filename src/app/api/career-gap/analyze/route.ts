@@ -6,11 +6,16 @@ import {
   readAnonSessionId,
   readCookieFromRequest,
 } from "@/lib/auth-cookie";
-import { parseJsonArray, prisma } from "@/lib/db";
+import { parseJson, parseJsonArray, prisma } from "@/lib/db";
 import {
   analyzeCareerGap,
+  extractSkillsFromText,
   GapValidationError,
+  resolveActiveAiProvider,
+  sanitizeResourceUrl,
   validateGapInput,
+  type GapAiProvider,
+  type RoadmapMilestone,
 } from "@/lib/gap-analyzer";
 import {
   ANON_SESSION_COOKIE,
@@ -18,8 +23,16 @@ import {
   parseLocaleCookie,
   type Locale,
 } from "@/lib/i18n";
+import {
+  computeAnalysisInputHash,
+  consumeAnalyzeRateLimit,
+  extractClientIp,
+} from "@/lib/rate-limit";
+import type { SkillAssessment } from "@/lib/scoring-engine";
 
 export const maxDuration = 60;
+
+const CACHE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface AnalyzeRequestBody {
   jobId?: string;
@@ -29,6 +42,99 @@ interface AnalyzeRequestBody {
   currentSkills?: string[];
   requiredSkills?: string[];
   locale?: Locale;
+}
+
+function parseCachedAnalysisPayload(
+  record: {
+    id: string;
+    targetRole: string;
+    cvText: string;
+    currentSkills: string;
+    matchScore: number;
+    matchedSkills: string;
+    missingSkills: string;
+    weakSkills: string;
+    skillAssessments: string;
+    summary: string;
+    roadmap: string;
+    completedActions: string;
+    provider: string;
+    jobId: string | null;
+    createdAt: Date;
+  },
+  job: {
+    id: string;
+    title: string;
+    slug: string;
+    company: { name: string };
+  } | null,
+) {
+  const skillAssessments = parseJson<SkillAssessment[]>(
+    record.skillAssessments,
+    [],
+  );
+  const roadmap = parseJson<RoadmapMilestone[]>(record.roadmap, []).map(
+    (milestone) => ({
+      ...milestone,
+      resources: Array.isArray(milestone.resources)
+        ? milestone.resources.map((res) => ({
+            ...res,
+            url: sanitizeResourceUrl(res.url),
+          }))
+        : [],
+    }),
+  );
+  const totalGapHours =
+    skillAssessments.length > 0
+      ? skillAssessments.reduce(
+          (sum, item) => sum + (Number(item.estimatedGapHours) || 0),
+          0,
+        )
+      : roadmap.reduce(
+          (sum, item) => sum + (Number(item.estimatedHours) || 0),
+          0,
+        );
+
+  return {
+    id: record.id,
+    matchScore: record.matchScore,
+    matchedSkills: parseJsonArray(record.matchedSkills),
+    missingSkills: parseJsonArray(record.missingSkills),
+    weakSkills: parseJsonArray(record.weakSkills),
+    skillAssessments,
+    totalGapHours,
+    extractedCvSkills: extractSkillsFromText(record.cvText),
+    summary: record.summary,
+    roadmap,
+    completedActions: parseJsonArray(record.completedActions),
+    provider: record.provider as GapAiProvider,
+    currentSkills: parseJsonArray(record.currentSkills),
+    targetRole: record.targetRole,
+    jobId: job?.id ?? record.jobId ?? null,
+    job: job
+      ? {
+          title: job.title,
+          slug: job.slug,
+          company: { name: job.company.name },
+        }
+      : null,
+    createdAt: record.createdAt,
+    cached: true as const,
+  };
+}
+
+function attachAnonCookieIfNeeded(
+  response: NextResponse,
+  anonSessionId: string | null,
+): NextResponse {
+  if (anonSessionId) {
+    response.cookies.set(
+      ANON_SESSION_COOKIE,
+      anonSessionId,
+      buildSessionCookieOptions(),
+    );
+  }
+  return response;
 }
 
 export async function POST(request: Request) {
@@ -112,6 +218,102 @@ export async function POST(request: Request) {
     : ((await readAnonSessionId(request)) ?? randomUUID());
 
   try {
+    const activeProvider = resolveActiveAiProvider();
+    const inputHash = computeAnalysisInputHash({
+      cvText,
+      targetRole,
+      jobSlug: job?.slug ?? null,
+      jobLevel: job?.level ?? null,
+      currentSkills,
+      requiredSkills,
+      locale,
+      provider: activeProvider,
+    });
+    const sevenDaysAgo = new Date(Date.now() - CACHE_WINDOW_MS);
+
+    const [ownCached, sharedCached] = await Promise.all([
+      prisma.careerGapAnalysis.findFirst({
+        where: user
+          ? { inputHash, userId: user.id, createdAt: { gte: sevenDaysAgo } }
+          : {
+              inputHash,
+              userId: null,
+              sessionId: anonSessionId,
+              createdAt: { gte: sevenDaysAgo },
+            },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.careerGapAnalysis.findFirst({
+        where: { inputHash, createdAt: { gte: sevenDaysAgo } },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
+
+    if (ownCached) {
+      return attachAnonCookieIfNeeded(
+        NextResponse.json(
+          { analysis: parseCachedAnalysisPayload(ownCached, job) },
+          { status: 200 },
+        ),
+        anonSessionId,
+      );
+    }
+
+    if (sharedCached) {
+      const cloned = await prisma.careerGapAnalysis.create({
+        data: {
+          userId: user?.id ?? null,
+          sessionId: anonSessionId,
+          jobId: job?.id ?? null,
+          targetRole,
+          cvText,
+          currentSkills: sharedCached.currentSkills,
+          matchScore: sharedCached.matchScore,
+          matchedSkills: sharedCached.matchedSkills,
+          missingSkills: sharedCached.missingSkills,
+          weakSkills: sharedCached.weakSkills,
+          skillAssessments: sharedCached.skillAssessments,
+          summary: sharedCached.summary,
+          roadmap: sharedCached.roadmap,
+          provider: sharedCached.provider,
+          inputHash,
+        },
+      });
+
+      return attachAnonCookieIfNeeded(
+        NextResponse.json(
+          { analysis: parseCachedAnalysisPayload(cloned, job) },
+          { status: 200 },
+        ),
+        anonSessionId,
+      );
+    }
+
+    const rate = await consumeAnalyzeRateLimit({
+      userId: user?.id ?? null,
+      ip: extractClientIp(request),
+    });
+
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            locale === "vi"
+              ? `Bạn đã đạt giới hạn ${rate.limit} lượt phân tích mỗi ngày. Vui lòng thử lại sau.`
+              : `Daily analysis limit (${rate.limit}) reached. Please try again later.`,
+          retryAfterSeconds: rate.retryAfterSeconds,
+          limit: rate.limit,
+          remaining: 0,
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(rate.retryAfterSeconds),
+          },
+        },
+      );
+    }
+
     const result = await analyzeCareerGap({
       cvText,
       currentSkills,
@@ -137,9 +339,11 @@ export async function POST(request: Request) {
         matchedSkills: JSON.stringify(result.matchedSkills),
         missingSkills: JSON.stringify(result.missingSkills),
         weakSkills: JSON.stringify(result.weakSkills),
+        skillAssessments: JSON.stringify(result.skillAssessments),
         summary: result.summary,
         roadmap: JSON.stringify(result.roadmap),
         provider: result.provider,
+        inputHash,
       },
     });
 
@@ -148,6 +352,8 @@ export async function POST(request: Request) {
         analysis: {
           id: created.id,
           ...result,
+          skillAssessments: result.skillAssessments,
+          totalGapHours: result.totalGapHours,
           summary: result.summary,
           roadmap: result.roadmap,
           completedActions: [] as string[],
@@ -163,20 +369,13 @@ export async function POST(request: Request) {
               }
             : null,
           createdAt: created.createdAt,
+          cached: false,
         },
       },
       { status: 200 },
     );
 
-    if (anonSessionId) {
-      response.cookies.set(
-        ANON_SESSION_COOKIE,
-        anonSessionId,
-        buildSessionCookieOptions(),
-      );
-    }
-
-    return response;
+    return attachAnonCookieIfNeeded(response, anonSessionId);
   } catch (error) {
     if (error instanceof GapValidationError) {
       return NextResponse.json(

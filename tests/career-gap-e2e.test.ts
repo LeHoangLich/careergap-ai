@@ -14,6 +14,7 @@ import {
 
 const createdAnalysisIds: string[] = [];
 const E2E_MARKER = "[E2E-CAREER-GAP-STUDIO-TEST]";
+const TEST_IP = `203.0.113.${Math.floor(Math.random() * 200) + 10}`;
 
 afterAll(async () => {
   try {
@@ -24,6 +25,10 @@ afterAll(async () => {
           { cvText: { contains: E2E_MARKER } },
         ],
       },
+    });
+    const { hashIp } = await import("@/lib/rate-limit");
+    await prisma.apiRateLimit.deleteMany({
+      where: { key: `ip:${hashIp(TEST_IP)}` },
     });
   } finally {
     await prisma.$disconnect();
@@ -75,6 +80,7 @@ describe("Career Gap Studio E2E Round-Trip (/career-gap + APIs)", () => {
           headers: {
             "Content-Type": "application/json",
             Cookie: authCookiePair,
+            "x-forwarded-for": TEST_IP,
           },
           body: JSON.stringify({
             jobSlug: "senior-ai-llm-engineer-naver",
@@ -188,7 +194,10 @@ describe("Career Gap Studio E2E Round-Trip (/career-gap + APIs)", () => {
       "http://localhost:3000/api/career-gap/analyze",
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-forwarded-for": TEST_IP,
+        },
         body: JSON.stringify({
           targetRole: "Senior DevOps & Cloud Engineer",
           cvText: `${E2E_MARKER} Kỹ sư vận hành thành thạo Docker, Linux và đang học Kubernetes.`,
