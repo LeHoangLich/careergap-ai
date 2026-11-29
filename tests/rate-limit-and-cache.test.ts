@@ -143,6 +143,40 @@ describe("rate-limit helpers", () => {
       provider: "gemini",
     });
     expect(hWithJd).not.toBe(h1);
+
+    const hWithRoadmapCtx = computeAnalysisInputHash({
+      cvText: "Senior TypeScript developer",
+      targetRole: "backend engineer",
+      jobSlug: "backend-lead",
+      jobLevel: "senior",
+      currentSkills: ["react", "TypeScript"],
+      requiredSkills: ["sql", "node.js"],
+      roadmapContext: {
+        hoursPerWeek: 5,
+        targetWeeks: 4,
+        companyType: "Startup",
+      },
+      locale: "en",
+      provider: "gemini",
+    });
+    expect(hWithRoadmapCtx).not.toBe(h1);
+
+    const hWithDifferentRoadmapCtx = computeAnalysisInputHash({
+      cvText: "Senior TypeScript developer",
+      targetRole: "backend engineer",
+      jobSlug: "backend-lead",
+      jobLevel: "senior",
+      currentSkills: ["react", "TypeScript"],
+      requiredSkills: ["sql", "node.js"],
+      roadmapContext: {
+        hoursPerWeek: 20,
+        targetWeeks: 12,
+        companyType: "Enterprise",
+      },
+      locale: "en",
+      provider: "gemini",
+    });
+    expect(hWithDifferentRoadmapCtx).not.toBe(hWithRoadmapCtx);
   });
 });
 

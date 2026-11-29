@@ -229,6 +229,27 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
     expect(bySkill.get("Redis")).toBe("nice_to_have");
   });
 
+  it("reconciles mock roadmap estimatedHours to the RoadmapContext budget", () => {
+    const result = analyzeGapMock({
+      targetRole: "Senior Fullstack Engineer",
+      requiredSkills: ["TypeScript", "React", "Next.js", "PostgreSQL", "Docker", "Kubernetes"],
+      currentSkills: ["TypeScript"],
+      roadmapContext: {
+        hoursPerWeek: 5,
+        targetWeeks: 4,
+        companyType: "Startup",
+      },
+      locale: "en",
+    });
+
+    const totalHours = result.roadmap.reduce(
+      (sum, milestone) => sum + milestone.estimatedHours,
+      0,
+    );
+    expect(result.roadmap.length).toBeGreaterThanOrEqual(1);
+    expect(totalHours).toBeLessThanOrEqual(20);
+  });
+
   it("falls back gracefully to mock provider when LLM call fails instead of throwing 500", async () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")

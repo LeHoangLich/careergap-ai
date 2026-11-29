@@ -8,6 +8,7 @@ import {
   type RoadmapMilestone,
 } from "@/lib/gap-analyzer";
 import { extractClientIp, getAnalyzeRateLimitStatus } from "@/lib/rate-limit";
+import { parseRoadmapContextJson } from "@/lib/roadmap-context";
 import type { SkillAssessment } from "@/lib/scoring-engine";
 
 export const dynamic = "force-dynamic";
@@ -90,6 +91,7 @@ export async function GET(request: Request) {
       extractedCvSkills: extractSkillsFromText(record.cvText),
       summary: record.summary,
       roadmap,
+      roadmapContext: parseRoadmapContextJson(record.roadmapContext),
       completedActions: parseJsonArray(record.completedActions),
       provider: record.provider as GapAiProvider,
       createdAt: record.createdAt,

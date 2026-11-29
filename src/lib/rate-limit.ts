@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
+import type { RoadmapContext } from "@/lib/roadmap-context";
 
 export function parsePositiveIntEnv(name: string, fallback: number): number {
   const raw = process.env[name]?.trim();
@@ -47,6 +48,7 @@ export function computeAnalysisInputHash(params: {
   requiredSkills: string[];
   mustHaveSkills?: string[];
   niceToHaveSkills?: string[];
+  roadmapContext?: RoadmapContext | null;
   locale: string;
   provider: string;
 }): string {
@@ -60,6 +62,13 @@ export function computeAnalysisInputHash(params: {
     requiredSkills: normalizeSkillList(params.requiredSkills),
     mustHaveSkills: normalizeSkillList(params.mustHaveSkills ?? []),
     niceToHaveSkills: normalizeSkillList(params.niceToHaveSkills ?? []),
+    roadmapContext: params.roadmapContext
+      ? {
+          hoursPerWeek: params.roadmapContext.hoursPerWeek,
+          targetWeeks: params.roadmapContext.targetWeeks,
+          companyType: params.roadmapContext.companyType,
+        }
+      : null,
     locale: params.locale,
     provider: params.provider,
   };

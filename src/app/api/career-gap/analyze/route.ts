@@ -33,6 +33,12 @@ import {
   normalizeCareerLevel,
   resolveRoleFamily,
 } from "@/lib/rubric";
+import type { ParsedCvProfile } from "@/lib/cv-parser";
+import {
+  normalizeRoadmapContext,
+  parseRoadmapContextJson,
+  type RoadmapContext,
+} from "@/lib/roadmap-context";
 import type { SkillAssessment } from "@/lib/scoring-engine";
 
 export const maxDuration = 60;
@@ -45,13 +51,30 @@ interface AnalyzeRequestBody {
   targetRole?: string;
   targetLevel?: string;
   cvText?: string;
+  parsedCv?: ParsedCvProfile | null;
   jdText?: string;
   currentSkills?: string[];
   requiredSkills?: string[];
   mustHaveSkills?: string[];
   niceToHaveSkills?: string[];
   minYearsExperience?: number | null;
+  roadmapContext?: Partial<RoadmapContext> | null;
   locale?: Locale;
+}
+
+function isValidParsedCv(value: unknown): value is ParsedCvProfile {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.totalYearsExperience === "number" &&
+    Number.isFinite(candidate.totalYearsExperience) &&
+    typeof candidate.summary === "string" &&
+    Array.isArray(candidate.skills) &&
+    Array.isArray(candidate.experiences) &&
+    Array.isArray(candidate.projects)
+  );
 }
 
 function parseCachedAnalysisPayload(
@@ -68,6 +91,7 @@ function parseCachedAnalysisPayload(
     skillAssessments: string;
     summary: string;
     roadmap: string;
+    roadmapContext: string;
     completedActions: string;
     provider: string;
     jobId: string | null;
@@ -117,6 +141,7 @@ function parseCachedAnalysisPayload(
     extractedCvSkills: extractSkillsFromText(record.cvText),
     summary: record.summary,
     roadmap,
+    roadmapContext: parseRoadmapContextJson(record.roadmapContext),
     completedActions: parseJsonArray(record.completedActions),
     provider: record.provider as GapAiProvider,
     currentSkills: parseJsonArray(record.currentSkills),
@@ -236,6 +261,10 @@ export async function POST(request: Request) {
       ? body.minYearsExperience
       : null;
   const normalizedLevel = normalizeCareerLevel(body.targetLevel ?? job?.level);
+  const normalizedRoadmapContext = body.roadmapContext
+    ? normalizeRoadmapContext(body.roadmapContext)
+    : null;
+  const parsedCv = isValidParsedCv(body.parsedCv) ? body.parsedCv : null;
 
   const localeCookie =
     (await readCookieFromRequest(LOCALE_COOKIE, request)) ?? undefined;
@@ -261,6 +290,7 @@ export async function POST(request: Request) {
       requiredSkills,
       mustHaveSkills,
       niceToHaveSkills,
+      roadmapContext: normalizedRoadmapContext,
       locale,
       provider: activeProvider,
     });
@@ -342,6 +372,9 @@ export async function POST(request: Request) {
           targetLevel: normalizedLevel,
           cvText,
           jdText,
+          roadmapContext: normalizedRoadmapContext
+            ? JSON.stringify(normalizedRoadmapContext)
+            : "",
           currentSkills: sharedCached.currentSkills,
           matchScore: sharedCached.matchScore,
           matchedSkills: sharedCached.matchedSkills,
@@ -378,6 +411,7 @@ export async function POST(request: Request) {
 
     const result = await analyzeCareerGap({
       cvText,
+      parsedCv,
       currentSkills,
       targetRole,
       requiredSkills,
@@ -385,6 +419,7 @@ export async function POST(request: Request) {
       niceToHaveSkills,
       minYearsExperience,
       rubric,
+      roadmapContext: normalizedRoadmapContext,
       jobLevel: normalizedLevel,
       jobDescription: jdText || job?.description,
       locale,
@@ -402,6 +437,9 @@ export async function POST(request: Request) {
         targetLevel: normalizedLevel,
         cvText,
         jdText,
+        roadmapContext: normalizedRoadmapContext
+          ? JSON.stringify(normalizedRoadmapContext)
+          : "",
         currentSkills: JSON.stringify(persistedCurrentSkills),
         matchScore: result.matchScore,
         matchedSkills: JSON.stringify(result.matchedSkills),
@@ -424,6 +462,7 @@ export async function POST(request: Request) {
           totalGapHours: result.totalGapHours,
           summary: result.summary,
           roadmap: result.roadmap,
+          roadmapContext: normalizedRoadmapContext,
           completedActions: [] as string[],
           provider: result.provider,
           currentSkills: persistedCurrentSkills,

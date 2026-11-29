@@ -13,6 +13,15 @@ import {
   normalizeCareerLevel,
   type LoadedSkillRubric,
 } from "@/lib/rubric";
+import {
+  formatParsedCvForPrompt,
+  type ParsedCvProfile,
+} from "@/lib/cv-parser";
+import {
+  formatRoadmapContextForPrompt,
+  reconcileRoadmapToBudget,
+  type RoadmapContext,
+} from "@/lib/roadmap-context";
 
 export interface RoadmapMilestone {
   phase: string; // e.g. "Phase 1 (Weeks 1-2)"
@@ -26,6 +35,7 @@ export interface RoadmapMilestone {
 
 export interface GapAnalysisInput {
   cvText?: string;
+  parsedCv?: ParsedCvProfile | null;
   currentSkills?: string[];
   targetRole: string;
   requiredSkills: string[];
@@ -33,6 +43,7 @@ export interface GapAnalysisInput {
   niceToHaveSkills?: string[];
   minYearsExperience?: number | null;
   rubric?: LoadedSkillRubric | null;
+  roadmapContext?: RoadmapContext | null;
   jobLevel?: string;
   jobDescription?: string;
   locale?: "en" | "vi";
@@ -928,7 +939,7 @@ export function analyzeGapMock(input: GapAnalysisInput): GapAnalysisResult {
 
   const scored = computeDeterministicScore(assessments);
 
-  const roadmap = buildMockRoadmap({
+  const rawRoadmap = buildMockRoadmap({
     targetRole: input.targetRole,
     matchedSkills: scored.matchedSkills,
     missingSkills: scored.missingSkills,
@@ -936,6 +947,9 @@ export function analyzeGapMock(input: GapAnalysisInput): GapAnalysisResult {
     effectiveRequired,
     locale,
   });
+  const roadmap = input.roadmapContext
+    ? reconcileRoadmapToBudget(rawRoadmap, input.roadmapContext)
+    : rawRoadmap;
 
   const summary =
     locale === "vi"
@@ -1007,6 +1021,9 @@ function buildLlmPrompt(
     `Analyze the candidate's readiness for the target IT role: "${input.targetRole}"${input.jobLevel ? ` (${input.jobLevel})` : ""}.`,
     `Write the summary, milestone phases, titles, action items, and resource titles in ${localeLabel}.`,
     input.rubric ? formatRubricForPrompt(input.rubric, locale) : "",
+    input.roadmapContext
+      ? formatRoadmapContextForPrompt(input.roadmapContext, locale)
+      : "",
     hasSplitSkills
       ? [
           `Must-have Skills (category: "must_have"): ${JSON.stringify(mustHaveList)}`,
@@ -1020,6 +1037,9 @@ function buildLlmPrompt(
     input.jobDescription ? `Job Description: ${input.jobDescription}` : "",
     `Explicit Candidate Skills: ${JSON.stringify(input.currentSkills ?? [])}`,
     `Dictionary-Extracted CV Skills: ${JSON.stringify(extractedCvSkills)}`,
+    input.parsedCv
+      ? `Structured Parsed CV Profile:\n${formatParsedCvForPrompt(input.parsedCv)}`
+      : "",
     `Candidate CV Text:\n${input.cvText?.trim() || "(none provided)"}`,
     "Instructions:",
     "- Evaluate every required skill inside skillAssessments on a 1-5 scale (requiredLevel 1..5, candidateLevel 0..5 where 0 = absent, 1..2 = basic/weak, 3..5 = solid/advanced).",
@@ -1039,8 +1059,13 @@ function mapLlmResult(
   object: z.infer<typeof llmGapAnalysisSchema>,
   extractedCvSkills: string[],
   provider: Exclude<GapAiProvider, "mock">,
+  roadmapContext?: RoadmapContext | null,
 ): GapAnalysisResult {
   const scored = computeDeterministicScore(object.skillAssessments);
+  const sanitizedRoadmap = sanitizeRoadmapResources(object.roadmap);
+  const roadmap = roadmapContext
+    ? reconcileRoadmapToBudget(sanitizedRoadmap, roadmapContext)
+    : sanitizedRoadmap;
   return {
     ...scored,
     extractedCvSkills:
@@ -1051,7 +1076,7 @@ function mapLlmResult(
           ])
         : extractedCvSkills,
     summary: object.summary,
-    roadmap: sanitizeRoadmapResources(object.roadmap),
+    roadmap,
     provider,
   };
 }
@@ -1092,7 +1117,12 @@ export async function analyzeCareerGap(
         maxRetries: 0,
       });
 
-      return mapLlmResult(object, extractedCvSkills, "deepseek");
+      return mapLlmResult(
+        object,
+        extractedCvSkills,
+        "deepseek",
+        input.roadmapContext,
+      );
     } catch {
       // Fall through to Gemini/OpenAI if configured, otherwise Smart Mock fallback
     }
@@ -1108,7 +1138,12 @@ export async function analyzeCareerGap(
         maxRetries: 0,
       });
 
-      return mapLlmResult(object, extractedCvSkills, "gemini");
+      return mapLlmResult(
+        object,
+        extractedCvSkills,
+        "gemini",
+        input.roadmapContext,
+      );
     } catch {
       // Fall through to OpenAI if configured, otherwise Smart Mock fallback
     }
@@ -1124,7 +1159,12 @@ export async function analyzeCareerGap(
         maxRetries: 0,
       });
 
-      return mapLlmResult(object, extractedCvSkills, "openai");
+      return mapLlmResult(
+        object,
+        extractedCvSkills,
+        "openai",
+        input.roadmapContext,
+      );
     } catch {
       // Fall back cleanly to deterministic Smart Mock Engine
     }
