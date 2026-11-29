@@ -157,7 +157,7 @@ function decodePdfEscapes(raw: string): string {
 
 function extractPdfOperatorsText(content: string): string[] {
   const fragments: string[] = [];
-  const btBlocks = content.match(/BT[\s\S]*?ET/g) ?? [content];
+  const btBlocks = content.match(/\bBT\b[\s\S]*?\bET\b/g) ?? [];
 
   for (const block of btBlocks) {
     const literalRegex = /\((?:\\.|[^\\()])*\)/g;
@@ -234,21 +234,7 @@ export async function extractReadablePdfText(bytes: Uint8Array): Promise<string>
     return collected.join(" ").replace(/\s+/g, " ").trim();
   }
 
-  // 3. Fallback: extract clean printable ASCII/UTF-8 phrases excluding PDF structural tokens
-  const utf8 = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
-  const fallbackTokens =
-    utf8
-      .match(/[A-Za-z0-9+#./@_-][A-Za-z0-9+#./@_,:;() -]{3,}/g)
-      ?.map((s) => s.trim())
-      .filter(
-        (s) =>
-          s.length >= 4 &&
-          /[A-Za-z]{2,}/.test(s) &&
-          !PDF_SYNTAX_NOISE.test(s) &&
-          !/^(?:%PDF|<<|>>|\d+\s+\d+\s+R)/.test(s),
-      ) ?? [];
-
-  return fallbackTokens.join(" ").replace(/\s+/g, " ").trim();
+  return "";
 }
 
 function getScoreTheme(score: number) {
@@ -516,8 +502,28 @@ export function CareerGapStudio({
     try {
       const lowerName = file.name.toLowerCase();
       if (lowerName.endsWith(".pdf") || file.type === "application/pdf") {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const extracted = await extractReadablePdfText(bytes);
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch("/api/cv/parse-pdf", {
+          method: "POST",
+          body: formData,
+        });
+        const data = (await res.json().catch(() => null)) as {
+          text?: string;
+          error?: string;
+        } | null;
+
+        if (!res.ok) {
+          setErrorMessage(
+            data?.error ??
+              (isVi
+                ? "Không thể đọc tệp PDF này. Vui lòng dán nội dung CV trực tiếp."
+                : "Could not parse this PDF file. Please paste your CV text directly."),
+          );
+          return;
+        }
+
+        const extracted = typeof data?.text === "string" ? data.text.trim() : "";
         if (extracted.length > 0) {
           setCvText(extracted);
           setUploadNotice(
@@ -528,8 +534,8 @@ export function CareerGapStudio({
         } else {
           setUploadNotice(
             isVi
-              ? `Tệp ${file.name} dạng ảnh quét hoặc mã hóa font đặc biệt — vui lòng dán nội dung CV trực tiếp vào ô văn bản bên dưới.`
-              : `${file.name} appears to be scanned or font-encoded — please paste or edit your CV text directly below.`,
+              ? `Tệp ${file.name} dạng ảnh quét hoặc không chứa lớp văn bản — vui lòng dán nội dung CV trực tiếp vào ô văn bản bên dưới.`
+              : `${file.name} appears to be scanned or has no text layer — please paste or edit your CV text directly below.`,
           );
         }
       } else {
