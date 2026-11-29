@@ -119,16 +119,16 @@ export function AuthModal({
         aria-modal="true"
         aria-labelledby="auth-modal-title"
         onClick={(event) => event.stopPropagation()}
-        className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl sm:p-7"
+        className="relative w-full max-w-md rounded-2xl border border-line bg-card p-6 text-ink shadow-2xl sm:p-7"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-600">
+            <span className="inline-flex items-center rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
               CareerGap AI
             </span>
             <h2
               id="auth-modal-title"
-              className="mt-1.5 text-xl font-bold text-slate-900"
+              className="mt-1.5 text-xl font-bold text-ink"
             >
               {mode === "login" ? t.auth.signInTab : t.auth.registerTab}
             </h2>
@@ -139,7 +139,7 @@ export function AuthModal({
             onClick={onClose}
             disabled={busy}
             aria-label={t.auth.closeLabel}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-chip hover:text-ink"
           >
             <X className="h-5 w-5" />
           </button>
@@ -147,7 +147,7 @@ export function AuthModal({
 
         <div
           role="tablist"
-          className="mt-4 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1"
+          className="mt-4 grid grid-cols-2 gap-1.5 rounded-xl bg-chip p-1"
         >
           <button
             type="button"
@@ -156,8 +156,8 @@ export function AuthModal({
             onClick={() => switchMode("login")}
             className={`rounded-lg px-3 py-2 text-xs font-bold transition-all sm:text-sm ${
               mode === "login"
-                ? "bg-white text-indigo-700 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-card text-brand-700 shadow-xs"
+                : "text-body hover:text-ink"
             }`}
           >
             {t.auth.signInTab}
@@ -169,8 +169,8 @@ export function AuthModal({
             onClick={() => switchMode("register")}
             className={`rounded-lg px-3 py-2 text-xs font-bold transition-all sm:text-sm ${
               mode === "register"
-                ? "bg-white text-indigo-700 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-card text-brand-700 shadow-xs"
+                : "text-body hover:text-ink"
             }`}
           >
             {t.auth.registerTab}
@@ -181,7 +181,7 @@ export function AuthModal({
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
+              className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger-ink"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
@@ -192,7 +192,7 @@ export function AuthModal({
             <div>
               <label
                 htmlFor="auth-name"
-                className="block text-xs font-semibold uppercase tracking-wider text-slate-600"
+                className="block text-xs font-semibold uppercase tracking-wider text-body"
               >
                 {t.auth.nameLabel}
               </label>
@@ -204,7 +204,7 @@ export function AuthModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={t.auth.namePlaceholder}
-                className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                className="mt-1.5 h-11 w-full rounded-xl border border-line-strong bg-card px-3.5 text-sm text-ink placeholder:text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
               />
             </div>
           )}
@@ -212,7 +212,7 @@ export function AuthModal({
           <div>
             <label
               htmlFor="auth-email"
-              className="block text-xs font-semibold uppercase tracking-wider text-slate-600"
+              className="block text-xs font-semibold uppercase tracking-wider text-body"
             >
               {t.auth.emailLabel}
             </label>
@@ -223,14 +223,14 @@ export function AuthModal({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t.auth.emailPlaceholder}
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              className="mt-1.5 h-11 w-full rounded-xl border border-line-strong bg-card px-3.5 text-sm text-ink placeholder:text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
             />
           </div>
 
           <div>
             <label
               htmlFor="auth-password"
-              className="block text-xs font-semibold uppercase tracking-wider text-slate-600"
+              className="block text-xs font-semibold uppercase tracking-wider text-body"
             >
               {t.auth.passwordLabel}
             </label>
@@ -242,21 +242,21 @@ export function AuthModal({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={t.auth.passwordPlaceholder}
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              className="mt-1.5 h-11 w-full rounded-xl border border-line-strong bg-card px-3.5 text-sm text-ink placeholder:text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
             />
           </div>
 
           <button
             type="submit"
             disabled={busy}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500 disabled:opacity-60"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-800 disabled:opacity-60"
           >
             {busy ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : mode === "login" ? (
-              <LogIn className="h-4 w-4 text-emerald-300" />
+              <LogIn className="h-4 w-4 text-white" />
             ) : (
-              <UserPlus className="h-4 w-4 text-emerald-300" />
+              <UserPlus className="h-4 w-4 text-white" />
             )}
             <span>
               {mode === "login" ? t.auth.signInBtn : t.auth.registerBtn}
@@ -264,28 +264,28 @@ export function AuthModal({
           </button>
         </form>
 
-        <div className="my-4 flex items-center gap-3 text-xs text-slate-400">
-          <div className="h-px flex-1 bg-slate-200" />
+        <div className="my-4 flex items-center gap-3 text-xs text-muted">
+          <div className="h-px flex-1 bg-line" />
           <span className="uppercase">{t.auth.orDivider}</span>
-          <div className="h-px flex-1 bg-slate-200" />
+          <div className="h-px flex-1 bg-line" />
         </div>
 
         <button
           type="button"
           onClick={handleDemoSignIn}
           disabled={busy}
-          className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:opacity-60 sm:text-sm"
+          className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-4 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 disabled:opacity-60 sm:text-sm"
         >
-          <Sparkles className="h-4 w-4 text-emerald-600" />
+          <Sparkles className="h-4 w-4 text-brand-700" />
           <span>{t.auth.demoBtn}</span>
         </button>
 
-        <p className="mt-4 text-center text-xs text-slate-500">
+        <p className="mt-4 text-center text-xs text-muted">
           {mode === "login" ? t.auth.noAccount : t.auth.hasAccount}{" "}
           <button
             type="button"
             onClick={() => switchMode(mode === "login" ? "register" : "login")}
-            className="font-semibold text-indigo-600 hover:underline"
+            className="font-semibold text-brand-700 hover:text-brand-800 hover:underline"
           >
             {mode === "login" ? t.auth.registerTab : t.auth.signInTab}
           </button>

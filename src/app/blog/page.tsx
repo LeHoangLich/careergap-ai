@@ -42,12 +42,12 @@ export default async function BlogPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-16">
+    <div className="min-h-screen bg-surface pb-16">
       {/* Blog Header */}
-      <section className="border-b border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 py-12 text-white">
+      <section className="border-b border-brand-800 bg-brand-700 py-12 text-white">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-semibold text-indigo-200 ring-1 ring-inset ring-indigo-400/30">
-            <BookOpen className="h-3.5 w-3.5 text-emerald-400" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white ring-1 ring-inset ring-white/20">
+            <BookOpen className="h-3.5 w-3.5 text-accent-400" />
             {isVi
               ? "Cẩm nang Phát triển Sự nghiệp IT"
               : "Developer Career & Architecture Journal"}
@@ -58,7 +58,7 @@ export default async function BlogPage() {
               ? "Góc nhìn Kỹ thuật, Báo cáo Lương & Lộ trình AI"
               : "IT Career Insights, Salary Benchmarks & AI Playbooks"}
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/80 sm:text-base">
             {isVi
               ? "Tổng hợp phân tích thực chiến giúp lập trình viên Việt Nam nắm bắt xu hướng tuyển dụng, nâng cấp tư duy thiết kế hệ thống và thu hẹp khoảng cách kỹ năng."
               : "Actionable guides helping software engineers benchmark compensation, master system design interviews, and close critical skill gaps."}
@@ -69,7 +69,7 @@ export default async function BlogPage() {
             {categories.map((category) => (
               <span
                 key={category}
-                className="rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1 text-xs font-medium text-slate-200"
+                className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-white"
               >
                 {category}
               </span>
@@ -83,22 +83,22 @@ export default async function BlogPage() {
         {heroArticle && (
           <article
             id={heroArticle.slug}
-            className="scroll-mt-24 overflow-hidden rounded-3xl border border-indigo-200/80 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-7 text-white shadow-xl sm:p-10"
+            className="scroll-mt-24 overflow-hidden rounded-3xl border border-brand-800 bg-brand-700 p-7 text-white shadow-xl sm:p-10"
           >
             <div className="flex flex-wrap items-center gap-2.5 text-xs">
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-3 py-1 font-bold uppercase tracking-wide text-slate-950">
-                <Star className="h-3.5 w-3.5 fill-slate-950" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent-500 px-3 py-1 font-bold uppercase tracking-wide text-brand-950">
+                <Star className="h-3.5 w-3.5 fill-brand-950" />
                 {isVi ? "Tiêu điểm" : "Featured"}
               </span>
-              <span className="rounded-full bg-white/10 px-3 py-1 font-semibold text-emerald-300 ring-1 ring-inset ring-white/15">
+              <span className="rounded-full bg-white/10 px-3 py-1 font-semibold text-white ring-1 ring-inset ring-white/15">
                 {heroArticle.category}
               </span>
-              <span className="inline-flex items-center gap-1 text-slate-300">
-                <Clock className="h-3.5 w-3.5 text-indigo-300" />
+              <span className="inline-flex items-center gap-1 text-white/80">
+                <Clock className="h-3.5 w-3.5 text-accent-400" />
                 {heroArticle.readTimeMinutes}{" "}
                 {isVi ? "phút đọc" : "min read"}
               </span>
-              <span className="inline-flex items-center gap-1 text-slate-400">
+              <span className="inline-flex items-center gap-1 text-white/75">
                 <Calendar className="h-3.5 w-3.5" />
                 {formatDisplayDate(heroArticle.publishedAt, locale)}
               </span>
@@ -108,14 +108,14 @@ export default async function BlogPage() {
               {isVi ? heroArticle.titleVi : heroArticle.title}
             </h2>
 
-            <p className="mt-4 max-w-3xl text-sm leading-relaxed text-slate-200 sm:text-base">
+            <p className="mt-4 max-w-3xl text-sm leading-relaxed text-white/85 sm:text-base">
               {isVi ? heroArticle.excerptVi : heroArticle.excerpt}
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link
                 href="/career-gap"
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-slate-950 shadow-sm transition-colors hover:bg-emerald-400"
+                className="inline-flex items-center gap-2 rounded-xl bg-accent-500 px-5 py-2.5 text-sm font-bold text-brand-950 shadow-sm transition-colors hover:bg-accent-400"
               >
                 <Sparkles className="h-4 w-4" />
                 <span>
@@ -127,7 +127,7 @@ export default async function BlogPage() {
               </Link>
               <Link
                 href="/it-jobs"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:border-slate-500 hover:bg-slate-800"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/20"
               >
                 <span>
                   {isVi ? "Xem việc làm liên quan" : "Browse Matching IT Jobs"}
@@ -139,7 +139,7 @@ export default async function BlogPage() {
 
         {/* Remaining Articles Grid */}
         <div className="mt-10">
-          <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+          <h2 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
             {isVi
               ? "Tất cả Bài viết Chuyên sâu"
               : "Latest Engineering & Career Guides"}
@@ -154,33 +154,33 @@ export default async function BlogPage() {
                 <article
                   key={article.id}
                   id={article.slug}
-                  className="scroll-mt-24 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
+                  className="scroll-mt-24 flex flex-col justify-between rounded-2xl border border-line bg-card p-6 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-brand-700/40 hover:shadow-md"
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="rounded-full bg-indigo-50 px-3 py-1 font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-600/15">
+                      <span className="rounded-full bg-brand-50 px-3 py-1 font-semibold text-brand-700 ring-1 ring-inset ring-brand-700/15">
                         {article.category}
                       </span>
                       {article.featured && (
-                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                        <span className="rounded-full bg-accent-50 px-2.5 py-0.5 text-[11px] font-bold text-accent-700">
                           {isVi ? "Nổi bật" : "Featured"}
                         </span>
                       )}
                     </div>
 
-                    <h3 className="mt-4 text-lg font-bold leading-snug text-slate-900">
+                    <h3 className="mt-4 text-lg font-bold leading-snug text-ink">
                       {title}
                     </h3>
 
-                    <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                    <p className="mt-3 text-sm leading-relaxed text-body">
                       {excerpt}
                     </p>
                   </div>
 
-                  <div className="mt-6 border-t border-slate-100 pt-4">
-                    <div className="flex items-center justify-between text-xs text-slate-500">
+                  <div className="mt-6 border-t border-line pt-4">
+                    <div className="flex items-center justify-between text-xs text-muted">
                       <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5 text-slate-400" />
+                        <Clock className="h-3.5 w-3.5 text-muted" />
                         {article.readTimeMinutes}{" "}
                         {isVi ? "phút đọc" : "min read"}
                       </span>
@@ -191,9 +191,9 @@ export default async function BlogPage() {
 
                     <Link
                       href="/career-gap"
-                      className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-500"
+                      className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 transition-colors hover:text-brand-800 hover:underline"
                     >
-                      <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
+                      <Sparkles className="h-3.5 w-3.5 text-brand-700" />
                       <span>
                         {isVi
                           ? "Đánh giá kỹ năng của bạn với AI"

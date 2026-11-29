@@ -183,29 +183,20 @@ export function HeroSearch({
 
   return (
     <section
-      className={`relative border-b border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 text-white ${
+      className={`relative border-b border-brand-800 bg-brand-700 text-white ${
         compact ? "py-6" : "py-12 sm:py-16"
       }`}
     >
-      {/* Decorative glow kept inside its own overflow-hidden wrapper so autocomplete never clips */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden"
-      >
-        <div className="absolute -top-24 right-1/4 h-72 w-72 rounded-full bg-indigo-500/15 blur-3xl" />
-        <div className="absolute -bottom-24 left-1/4 h-64 w-64 rounded-full bg-emerald-500/10 blur-3xl" />
-      </div>
-
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {!compact && (
           <div className="mb-7 max-w-3xl">
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-4xl lg:text-[40px] lg:leading-tight">
               {typeof totalJobs === "number" && (
-                <span className="text-emerald-400">{totalJobs} </span>
+                <span className="text-accent-400">{totalJobs} </span>
               )}
               {headlineText}
             </h1>
-            <p className="mt-3 text-sm text-slate-300 sm:text-base">
+            <p className="mt-3 text-sm text-white/80 sm:text-base">
               {t.hero.subtitle}
             </p>
           </div>
@@ -214,35 +205,35 @@ export function HeroSearch({
         <form
           onSubmit={handleSubmit}
           role="search"
-          className="flex flex-col gap-2.5 rounded-2xl border border-slate-700/80 bg-slate-900/75 p-2.5 shadow-xl backdrop-blur-xs md:flex-row md:items-center"
+          className="flex flex-col gap-2.5 rounded-2xl border border-brand-800 bg-brand-900 p-2.5 shadow-xl md:flex-row md:items-center"
         >
           {/* City Selector */}
           <div className="relative md:w-52">
-            <MapPin className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-indigo-400" />
+            <MapPin className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-accent-400" />
             <select
               value={city}
               onChange={(event) =>
                 setCity(normalizeCityOption(event.target.value))
               }
               aria-label={t.hero.allCities}
-              className="h-12 w-full appearance-none rounded-xl border border-slate-700/70 bg-slate-800/90 pr-9 pl-10 text-sm font-medium text-white transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+              className="h-12 w-full appearance-none rounded-xl border border-brand-800 bg-brand-800 pr-9 pl-10 text-sm font-medium text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-brand-900"
             >
               {CITY_OPTIONS.map((option) => (
                 <option
                   key={option}
                   value={option}
-                  className="bg-slate-900 text-white"
+                  className="bg-brand-900 text-white"
                 >
                   {option === "All Cities" ? t.hero.allCities : option}
                 </option>
               ))}
             </select>
-            <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-white/70" />
           </div>
 
           {/* Keyword Input + Lazy Autocomplete */}
           <div ref={searchBoxRef} className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               ref={inputRef}
               type="text"
@@ -262,14 +253,14 @@ export function HeroSearch({
               aria-expanded={isDropdownOpen}
               aria-autocomplete="list"
               aria-controls="hero-search-autocomplete"
-              className="h-12 w-full rounded-xl border border-slate-700/70 bg-white pr-10 pl-10 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+              className="h-12 w-full rounded-xl border border-brand-800 bg-card pr-10 pl-10 text-sm font-medium text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-brand-900"
             />
             {query.length > 0 && (
               <button
                 type="button"
                 onClick={handleClearQuery}
                 aria-label={locale === "vi" ? "Xóa từ khóa" : "Clear search"}
-                className="absolute top-1/2 right-3 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                className="absolute top-1/2 right-3 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-chip hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -280,11 +271,11 @@ export function HeroSearch({
               <div
                 id="hero-search-autocomplete"
                 role="listbox"
-                className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 text-slate-900 shadow-2xl"
+                className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-line bg-card py-1.5 text-ink shadow-2xl"
               >
                 {loadingTags && popularTags.length === 0 ? (
-                  <div className="flex items-center gap-2 px-4 py-3 text-xs font-medium text-slate-500">
-                    <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+                  <div className="flex items-center gap-2 px-4 py-3 text-xs font-medium text-muted">
+                    <Loader2 className="h-4 w-4 animate-spin text-brand-700" />
                     <span>
                       {locale === "vi"
                         ? "Đang tải gợi ý phổ biến..."
@@ -307,15 +298,15 @@ export function HeroSearch({
                         onClick={() => handleSelectSuggestion(item)}
                         className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors ${
                           isSelected
-                            ? "bg-indigo-50 text-indigo-950"
-                            : "text-slate-800 hover:bg-slate-50"
+                            ? "bg-brand-50 text-brand-900"
+                            : "text-ink-2 hover:bg-surface"
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-2.5">
                           {isCompany ? (
-                            <Building2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                            <Building2 className="h-4 w-4 shrink-0 text-success" />
                           ) : (
-                            <Code2 className="h-4 w-4 shrink-0 text-indigo-600" />
+                            <Code2 className="h-4 w-4 shrink-0 text-brand-700" />
                           )}
                           <span className="truncate font-medium">
                             {item.name}
@@ -324,8 +315,8 @@ export function HeroSearch({
                         <span
                           className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                             isCompany
-                              ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20"
-                              : "bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20"
+                              ? "bg-success-soft text-success ring-1 ring-inset ring-success/20"
+                              : "bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-700/20"
                           }`}
                         >
                           {item.category}
@@ -341,7 +332,7 @@ export function HeroSearch({
           {/* Search Submit Button */}
           <button
             type="submit"
-            className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-7 text-sm font-semibold text-white shadow-md transition-colors hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent-500 px-7 text-sm font-semibold text-brand-950 shadow-md transition-colors hover:bg-accent-400 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-brand-900"
           >
             <Search className="h-4 w-4" />
             <span>{t.hero.searchBtn}</span>
@@ -354,7 +345,7 @@ export function HeroSearch({
             compact ? "mt-3.5" : "mt-5"
           }`}
         >
-          <span className="mr-1 text-xs font-medium text-slate-300 sm:text-sm">
+          <span className="mr-1 text-xs font-medium text-white/80 sm:text-sm">
             {t.hero.trendingLabel}
           </span>
           {TRENDING_TAGS.map((tag) => (
@@ -365,7 +356,7 @@ export function HeroSearch({
                 searchBySkill: true,
                 clickSource: "Suggestion",
               })}
-              className="rounded-full border border-slate-700/80 bg-slate-800/60 px-3 py-1 text-xs font-medium text-slate-200 transition-all hover:border-emerald-400/60 hover:bg-slate-800 hover:text-emerald-300"
+              className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-white transition-all hover:bg-white/20"
             >
               {tag}
             </Link>

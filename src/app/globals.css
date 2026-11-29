@@ -1,11 +1,66 @@
 @import "tailwindcss";
 
+@theme {
+  --color-indigo-*: initial;
+  --color-violet-*: initial;
+  --color-purple-*: initial;
+
+  --color-brand-50: #EFF8FE;
+  --color-brand-100: #E0F1FB;
+  --color-brand-200: #C5E3F4;
+  --color-brand-300: #A2CFE8;
+  --color-brand-400: #7AB3D3;
+  --color-brand-500: #5295B8;
+  --color-brand-600: #2F7496;
+  --color-brand-700: #0B4F6C;
+  --color-brand-800: #013C54;
+  --color-brand-900: #002A3D;
+  --color-brand-950: #001A27;
+
+  --color-accent-50: #FFF5ED;
+  --color-accent-100: #FFEADB;
+  --color-accent-200: #FFD7B9;
+  --color-accent-300: #FFBE8C;
+  --color-accent-400: #FEA254;
+  --color-accent-500: #E8841F;
+  --color-accent-600: #CD710A;
+  --color-accent-700: #A85B03;
+  --color-accent-800: #844600;
+  --color-accent-900: #643403;
+  --color-accent-950: #401F00;
+
+  --color-success: #047857;
+  --color-success-soft: #ECFDF5;
+  --color-warning: #C27C03;
+  --color-warning-ink: #854D0E;
+  --color-warning-soft: #FEF3C7;
+  --color-danger: #E11D48;
+  --color-danger-ink: #BE123C;
+  --color-danger-soft: #FFF1F2;
+
+  --color-surface: #F8FAFC;
+  --color-card: #FFFFFF;
+  --color-line: #E2E8F0;
+  --color-line-strong: #CBD5E1;
+  --color-chip: #F1F5F9;
+  --color-ink: #0F172A;
+  --color-ink-2: #334155;
+  --color-body: #475569;
+  --color-muted: #64748B;
+  --color-disabled: #94A3B8;
+
+  --color-viz-1: #0B4F6C;
+  --color-viz-2: #CD710A;
+  --color-viz-3: #5295B8;
+  --color-viz-4: #64748B;
+}
+
 @layer base {
   :root {
-    --background: #f8fafc;
-    --foreground: #0f172a;
-    --primary: #4f46e5;
-    --accent: #10b981;
+    --background: #F8FAFC;
+    --foreground: #0F172A;
+    --primary: #0B4F6C;
+    --accent: #E8841F;
   }
 
   html {

@@ -52,21 +52,21 @@ export function ExpertiseAccordion() {
   return (
     <section
       aria-labelledby="expertise-heading"
-      className="border-t border-slate-200/80 bg-white py-14 sm:py-16"
+      className="border-t border-line bg-card py-14 sm:py-16"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold tracking-wide text-indigo-700 ring-1 ring-inset ring-indigo-600/15">
+            <span className="inline-flex items-center rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold tracking-wide text-brand-700 ring-1 ring-inset ring-brand-700/15">
               {isVi ? "Danh mục Chuyên môn IT" : "IT Expertise Directory"}
             </span>
             <h2
               id="expertise-heading"
-              className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl"
+              className="mt-2.5 text-2xl font-bold tracking-tight text-ink sm:text-3xl"
             >
               {t.sections.expertiseTitle}
             </h2>
-            <p className="mt-1.5 max-w-2xl text-sm text-slate-600">
+            <p className="mt-1.5 max-w-2xl text-sm text-body">
               {isVi
                 ? "Khám phá nhanh việc làm theo từng nhóm kỹ năng cốt lõi và kiểm tra mức độ phù hợp CV của bạn với AI."
                 : "Explore developer roles grouped by technical domain and jump straight into skill-filtered searches."}
@@ -76,7 +76,7 @@ export function ExpertiseAccordion() {
           <button
             type="button"
             onClick={toggleAll}
-            className="inline-flex self-start rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 sm:self-auto"
+            className="inline-flex self-start rounded-xl border border-line bg-card px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-brand-50 sm:self-auto"
           >
             {allExpanded
               ? isVi
@@ -103,8 +103,8 @@ export function ExpertiseAccordion() {
                 key={category.id}
                 className={`rounded-2xl border transition-all ${
                   isOpen
-                    ? "border-indigo-200 bg-slate-50/70 shadow-xs"
-                    : "border-slate-200 bg-white hover:border-slate-300"
+                    ? "border-brand-200 bg-surface shadow-xs"
+                    : "border-line bg-card hover:border-line-strong"
                 }`}
               >
                 <button
@@ -118,25 +118,25 @@ export function ExpertiseAccordion() {
                     <span
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
                         isOpen
-                          ? "bg-indigo-600 text-white shadow-xs"
-                          : "bg-slate-100 text-slate-700"
+                          ? "bg-brand-700 text-white shadow-xs"
+                          : "bg-chip text-ink-2"
                       }`}
                     >
                       <Icon className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">
-                      <h3 className="truncate text-sm font-bold text-slate-900 sm:text-base">
+                      <h3 className="truncate text-sm font-bold text-ink sm:text-base">
                         {title}
                       </h3>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="mt-0.5 text-xs text-muted">
                         {category.skills.length}{" "}
                         {isVi ? "kỹ năng trọng tâm" : "core skills"}
                       </p>
                     </div>
                   </div>
                   <ChevronDown
-                    className={`h-5 w-5 shrink-0 text-slate-400 transition-transform duration-200 ${
-                      isOpen ? "rotate-180 text-indigo-600" : ""
+                    className={`h-5 w-5 shrink-0 text-muted transition-transform duration-200 ${
+                      isOpen ? "rotate-180 text-brand-700" : ""
                     }`}
                   />
                 </button>
@@ -144,9 +144,9 @@ export function ExpertiseAccordion() {
                 {isOpen && (
                   <div
                     id={panelId}
-                    className="border-t border-slate-200/80 px-5 pt-3.5 pb-5"
+                    className="border-t border-line px-5 pt-3.5 pb-5"
                   >
-                    <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
+                    <p className="text-xs leading-relaxed text-body sm:text-sm">
                       {description}
                     </p>
                     <div className="mt-3.5 flex flex-wrap gap-2">
@@ -157,7 +157,7 @@ export function ExpertiseAccordion() {
                             query: skill,
                             searchBySkill: true,
                           })}
-                          className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-all hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700"
+                          className="inline-flex items-center rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink-2 shadow-2xs transition-all hover:border-brand-700/40 hover:bg-brand-50 hover:text-brand-700"
                         >
                           {skill}
                         </Link>

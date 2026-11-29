@@ -48,12 +48,12 @@ export default async function CompaniesPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-16">
+    <div className="min-h-screen bg-surface pb-16">
       {/* Header Banner */}
-      <section className="border-b border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 py-12 text-white">
+      <section className="border-b border-brand-800 bg-brand-700 py-12 text-white">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-inset ring-emerald-400/30">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white ring-1 ring-inset ring-white/20">
+            <ShieldCheck className="h-3.5 w-3.5 text-accent-400" />
             {isVi
               ? "Nhà tuyển dụng Công nghệ Hàng đầu Việt Nam"
               : "Vietnam Top Tech Employers 2026"}
@@ -64,19 +64,19 @@ export default async function CompaniesPage() {
               ? "Công ty IT Hàng đầu & Văn hóa Kỹ thuật"
               : "Top IT Companies & Engineering Hubs"}
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/80 sm:text-base">
             {isVi
               ? "So sánh tech stack, chính sách làm thêm giờ (OT), đánh giá nội bộ và các vị trí đang tuyển dụng từ các trung tâm R&D và doanh nghiệp công nghệ hàng đầu."
               : "Compare real production tech stacks, working schedules, OT policies, ratings, and open engineering roles across Vietnam's top R&D centers."}
           </p>
 
           <div className="mt-7 flex flex-wrap gap-3 text-xs font-semibold">
-            <div className="rounded-xl border border-slate-700/80 bg-slate-800/70 px-4 py-2.5 text-slate-200">
-              <span className="text-emerald-400">{companies.length}</span>{" "}
+            <div className="rounded-xl border border-white/15 bg-brand-800 px-4 py-2.5 text-white">
+              <span className="text-accent-400">{companies.length}</span>{" "}
               {isVi ? "Nhà tuyển dụng tiêu biểu" : "Featured Tech Employers"}
             </div>
-            <div className="rounded-xl border border-slate-700/80 bg-slate-800/70 px-4 py-2.5 text-slate-200">
-              <span className="text-indigo-400">{totalOpenJobs}</span>{" "}
+            <div className="rounded-xl border border-white/15 bg-brand-800 px-4 py-2.5 text-white">
+              <span className="text-accent-400">{totalOpenJobs}</span>{" "}
               {isVi ? "Vị trí đang mở tuyển" : "Open Engineering Roles"}
             </div>
           </div>
@@ -91,7 +91,7 @@ export default async function CompaniesPage() {
             <article
               key={company.id}
               id={company.slug}
-              className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs transition-all hover:border-indigo-300 hover:shadow-md sm:p-7"
+              className="scroll-mt-24 rounded-2xl border border-line bg-card p-6 shadow-2xs transition-all hover:border-brand-700/40 hover:shadow-md sm:p-7"
             >
               <div className="grid grid-cols-1 gap-7 lg:grid-cols-12">
                 {/* Company Overview (7 cols) */}
@@ -107,29 +107,29 @@ export default async function CompaniesPage() {
 
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-xl font-bold text-slate-900">
+                          <h2 className="text-xl font-bold text-ink">
                             {company.name}
                           </h2>
                           {company.isTopEmployer && (
-                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                            <span className="rounded-full bg-success-soft px-2.5 py-0.5 text-[11px] font-bold text-success ring-1 ring-inset ring-success/20">
                               Top Employer
                             </span>
                           )}
                         </div>
 
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500">
-                          <span className="inline-flex items-center gap-1 font-bold text-amber-600">
-                            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-muted">
+                          <span className="inline-flex items-center gap-1 font-bold text-accent-700">
+                            <Star className="h-3.5 w-3.5 fill-accent-500 text-accent-500" />
                             {company.rating.toFixed(1)} / 5.0
                           </span>
                           <span>·</span>
                           <span className="inline-flex items-center gap-1">
-                            <Building2 className="h-3.5 w-3.5 text-slate-400" />
+                            <Building2 className="h-3.5 w-3.5 text-muted" />
                             {company.industry}
                           </span>
                           <span>·</span>
                           <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                            <MapPin className="h-3.5 w-3.5 text-muted" />
                             {company.city}, {company.country}
                           </span>
                         </div>
@@ -137,29 +137,29 @@ export default async function CompaniesPage() {
                     </div>
                   </div>
 
-                  <p className="mt-4 text-sm leading-relaxed text-slate-600">
+                  <p className="mt-4 text-sm leading-relaxed text-body">
                     {company.description}
                   </p>
 
                   {/* Metadata Badges: Size, Working Days, OT Policy */}
                   <div className="mt-4 flex flex-wrap gap-2.5 text-xs">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
-                      <Users className="h-3.5 w-3.5 text-indigo-500" />
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 font-medium text-ink-2">
+                      <Users className="h-3.5 w-3.5 text-brand-700" />
                       {company.companySize}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
-                      <Calendar className="h-3.5 w-3.5 text-indigo-500" />
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 font-medium text-ink-2">
+                      <Calendar className="h-3.5 w-3.5 text-brand-700" />
                       {company.workingDays}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 font-semibold text-emerald-800">
-                      <Clock className="h-3.5 w-3.5 text-emerald-600" />
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-success/20 bg-success-soft px-3 py-1.5 font-semibold text-success">
+                      <Clock className="h-3.5 w-3.5 text-success" />
                       {company.overtimePolicy}
                     </span>
                   </div>
 
                   {/* Tech Stack Pills */}
                   <div className="mt-4">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
                       {isVi ? "Tech Stack Trọng tâm" : "Core Tech Stack"}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
@@ -170,7 +170,7 @@ export default async function CompaniesPage() {
                             query: skill,
                             searchBySkill: true,
                           })}
-                          className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 transition-colors hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700"
+                          className="rounded-lg border border-line bg-chip px-3 py-1 text-xs font-semibold text-ink-2 transition-colors hover:border-brand-700/40 hover:bg-brand-50 hover:text-brand-700"
                         >
                           {skill}
                         </Link>
@@ -180,17 +180,17 @@ export default async function CompaniesPage() {
                 </div>
 
                 {/* Open Jobs List for this Company (5 cols) */}
-                <div className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4.5 lg:col-span-5">
+                <div className="flex flex-col justify-between rounded-2xl border border-line bg-surface p-4.5 lg:col-span-5">
                   <div>
                     <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-body">
                         {isVi
                           ? `Vị trí Đang tuyển (${company.jobs.length})`
                           : `Open Positions (${company.jobs.length})`}
                       </h3>
                       <Link
                         href={`/it-jobs?q=${encodeURIComponent(company.slug)}`}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-500"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-800 hover:underline"
                       >
                         <span>
                           {isVi ? "Lọc tất cả" : "Filter on board"}
@@ -203,17 +203,17 @@ export default async function CompaniesPage() {
                       {company.jobs.map((job) => (
                         <div
                           key={job.id}
-                          className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs transition-colors hover:border-indigo-300"
+                          className="rounded-xl border border-line bg-card p-3.5 shadow-2xs transition-colors hover:border-brand-700/40"
                         >
                           <Link
                             href={`/it-jobs/${job.slug}`}
-                            className="block text-sm font-bold text-slate-900 hover:text-indigo-600"
+                            className="block text-sm font-bold text-ink hover:text-brand-700"
                           >
                             {job.title}
                           </Link>
 
                           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span className="inline-flex items-center gap-0.5 font-bold text-emerald-700">
+                            <span className="inline-flex items-center gap-0.5 font-bold text-success">
                               <DollarSign className="h-3.5 w-3.5" />
                               {formatSalaryRange(
                                 job.salaryMin,
@@ -221,23 +221,23 @@ export default async function CompaniesPage() {
                                 job.currency,
                               )}
                             </span>
-                            <span className="text-slate-500">
+                            <span className="text-muted">
                               {job.city} · {job.workMode}
                             </span>
                           </div>
 
-                          <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 text-xs">
+                          <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2 text-xs">
                             <Link
                               href={`/it-jobs/${job.slug}`}
-                              className="font-semibold text-slate-600 hover:text-indigo-600"
+                              className="font-semibold text-body hover:text-brand-700"
                             >
                               {isVi ? "Chi tiết" : "View role"}
                             </Link>
                             <Link
                               href={`/career-gap?job=${encodeURIComponent(job.slug)}`}
-                              className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-500"
+                              className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:text-brand-800 hover:underline"
                             >
-                              <Sparkles className="h-3 w-3 text-emerald-500" />
+                              <Sparkles className="h-3 w-3 text-brand-700" />
                               <span>
                                 {isVi ? "Phân tích Gap" : "Analyze Gap"}
                               </span>

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Cpu, LogIn, LogOut, Menu, Sparkles, X } from "lucide-react";
+import { LogIn, LogOut, Menu, X } from "lucide-react";
 import { AuthModal } from "@/components/AuthModal";
 import { useLanguage } from "@/components/LanguageProvider";
 import { getUserInitials } from "@/lib/ui-helpers";
@@ -107,7 +107,7 @@ export function Navbar() {
     pathname === href || (pathname ? pathname.startsWith(`${href}/`) : false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800 bg-[#0F172A] text-white shadow-sm">
+    <header className="sticky top-0 z-40 border-b border-brand-800 bg-brand-700 text-white shadow-sm">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Left: Logo + Desktop Nav */}
         <div className="flex items-center gap-6 lg:gap-8">
@@ -115,15 +115,18 @@ export function Navbar() {
             href="/"
             className="group inline-flex items-center gap-2.5 focus:outline-none"
           >
-            <span className=" relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-500 shadow-inner ring-1 ring-white/15 transition-transform group-hover:scale-105">
-              <Cpu className="h-4.5 w-4.5 text-white" />
-              <Sparkles className="absolute -top-1 -right-1 h-3.5 w-3.5 text-emerald-400" />
+            <span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-card shadow-inner ring-1 ring-white/15 transition-transform group-hover:scale-105">
+              <img
+                src="/brand-logo.jpg"
+                alt="CareerGap AI"
+                className="h-full w-full object-cover"
+              />
             </span>
             <span className="flex items-center gap-1.5">
               <span className="text-lg font-bold tracking-tight text-white">
                 CareerGap
               </span>
-              <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider text-emerald-400 ring-1 ring-inset ring-emerald-500/40">
+              <span className="rounded-md bg-accent-500 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider text-brand-950">
                 AI
               </span>
             </span>
@@ -141,13 +144,13 @@ export function Navbar() {
                   href={item.href}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                     active
-                      ? "bg-slate-800/90 text-white"
-                      : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
+                      ? "bg-white/15 text-white"
+                      : "text-white/80 hover:bg-white/10 hover:text-white"
                   }`}
                 >
                   <span>{item.label}</span>
                   {item.hot && (
-                    <span className="rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none tracking-wide text-slate-950">
+                    <span className="rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none tracking-wide text-white">
                       HOT
                     </span>
                   )}
@@ -162,18 +165,18 @@ export function Navbar() {
           {/* Desktop Auth Control */}
           <div className="hidden items-center gap-2 md:flex">
             {user ? (
-              <div className="flex items-center gap-2 rounded-full border border-slate-700/90 bg-slate-800/80 py-1 pr-2.5 pl-1.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-emerald-500 text-xs font-bold text-white">
+              <div className="flex items-center gap-2 rounded-full border border-brand-800 bg-brand-800/80 py-1 pr-2.5 pl-1.5">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-900 text-xs font-bold text-white ring-1 ring-accent-400/60">
                   {getUserInitials(user.name)}
                 </span>
-                <span className="max-w-[140px] truncate text-xs font-medium text-slate-100">
+                <span className="max-w-[140px] truncate text-xs font-medium text-white">
                   {user.name}
                 </span>
                 <button
                   type="button"
                   onClick={handleSignOut}
                   disabled={authBusy}
-                  className="ml-1 inline-flex items-center gap-1 rounded-full bg-slate-700/80 px-2.5 py-1 text-xs font-medium text-slate-200 transition-colors hover:bg-rose-500/20 hover:text-rose-300 disabled:opacity-50"
+                  className="ml-1 inline-flex items-center gap-1 rounded-full bg-brand-700 px-2.5 py-1 text-xs font-medium text-white/90 transition-colors hover:bg-danger hover:text-white disabled:opacity-50"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>{t.nav.signOut}</span>
@@ -184,9 +187,9 @@ export function Navbar() {
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
                 disabled={authBusy || !authReady}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-indigo-500 disabled:opacity-60 sm:text-sm"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-accent-500 px-3.5 py-2 text-xs font-semibold text-brand-950 shadow-xs transition-colors hover:bg-accent-400 disabled:opacity-60 sm:text-sm"
               >
-                <LogIn className="h-4 w-4 text-emerald-300" />
+                <LogIn className="h-4 w-4 text-brand-950" />
                 <span>{t.nav.signIn}</span>
               </button>
             )}
@@ -196,7 +199,7 @@ export function Navbar() {
           <div
             role="group"
             aria-label="Language selector"
-            className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-900/90 p-0.5 text-xs font-semibold"
+            className="inline-flex items-center rounded-lg border border-brand-800 bg-brand-900/80 p-0.5 text-xs font-semibold"
           >
             <button
               type="button"
@@ -204,13 +207,13 @@ export function Navbar() {
               aria-pressed={locale === "en"}
               className={`rounded-md px-2 py-1 transition-colors ${
                 locale === "en"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-slate-400 hover:text-white"
+                  ? "bg-card text-brand-700 shadow-xs"
+                  : "text-white/75 hover:text-white"
               }`}
             >
               EN
             </button>
-            <span className="px-0.5 text-slate-700" aria-hidden="true">
+            <span className="px-0.5 text-white/30" aria-hidden="true">
               |
             </span>
             <button
@@ -219,8 +222,8 @@ export function Navbar() {
               aria-pressed={locale === "vi"}
               className={`rounded-md px-2 py-1 transition-colors ${
                 locale === "vi"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-slate-400 hover:text-white"
+                  ? "bg-card text-brand-700 shadow-xs"
+                  : "text-white/75 hover:text-white"
               }`}
             >
               VI
@@ -234,7 +237,7 @@ export function Navbar() {
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-nav-drawer"
             aria-label="Toggle navigation menu"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/70 text-slate-200 transition-colors hover:bg-slate-800 hover:text-white md:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-brand-800 bg-brand-800 text-white transition-colors hover:bg-brand-900 md:hidden"
           >
             {mobileMenuOpen ? (
               <X className="h-5 w-5" />
@@ -249,7 +252,7 @@ export function Navbar() {
       {mobileMenuOpen && (
         <div
           id="mobile-nav-drawer"
-          className="border-t border-slate-800 bg-[#0F172A] px-4 pt-3 pb-5 md:hidden"
+          className="border-t border-brand-800 bg-brand-800 px-4 pt-3 pb-5 md:hidden"
         >
           <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
             {navItems.map((item) => {
@@ -261,13 +264,13 @@ export function Navbar() {
                   onClick={() => setMobileMenuOpen(false)}
                   className={`flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                     active
-                      ? "bg-slate-800 text-white"
-                      : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
+                      ? "bg-white/15 text-white"
+                      : "text-white/80 hover:bg-white/10 hover:text-white"
                   }`}
                 >
                   <span>{item.label}</span>
                   {item.hot && (
-                    <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-950">
+                    <span className="rounded-full bg-danger px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                       HOT
                     </span>
                   )}
@@ -276,18 +279,18 @@ export function Navbar() {
             })}
           </nav>
 
-          <div className="mt-4 border-t border-slate-800 pt-4">
+          <div className="mt-4 border-t border-brand-700 pt-4">
             {user ? (
-              <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+              <div className="flex items-center justify-between rounded-xl border border-brand-700 bg-brand-900/70 p-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-emerald-500 text-xs font-bold text-white">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-700 text-xs font-bold text-white ring-1 ring-accent-400/60">
                     {getUserInitials(user.name)}
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-white">
                       {user.name}
                     </p>
-                    <p className="truncate text-xs text-slate-400">
+                    <p className="truncate text-xs text-white/75">
                       {user.email}
                     </p>
                   </div>
@@ -296,7 +299,7 @@ export function Navbar() {
                   type="button"
                   onClick={handleSignOut}
                   disabled={authBusy}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-rose-500/40 hover:text-rose-300 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-brand-700 bg-brand-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-danger disabled:opacity-50"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>{t.nav.signOut}</span>
@@ -310,9 +313,9 @@ export function Navbar() {
                   setAuthModalOpen(true);
                 }}
                 disabled={authBusy || !authReady}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-indigo-500 disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent-500 px-4 py-2.5 text-sm font-semibold text-brand-950 shadow-xs transition-colors hover:bg-accent-400 disabled:opacity-60"
               >
-                <LogIn className="h-4 w-4 text-emerald-300" />
+                <LogIn className="h-4 w-4 text-brand-950" />
                 <span>{t.nav.signIn}</span>
               </button>
             )}

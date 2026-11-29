@@ -41,7 +41,7 @@ export default async function RootLayout({
   return (
     <html lang={initialLocale} className={lexend.variable}>
       <body
-        className={`${lexend.className} min-h-screen bg-[#F8FAFC] text-[#0F172A] antialiased`}
+        className={`${lexend.className} min-h-screen bg-surface text-ink antialiased`}
       >
         <LanguageProvider initialLocale={initialLocale}>
           <AnnouncementBanner initialHidden={initialBannerHidden} />

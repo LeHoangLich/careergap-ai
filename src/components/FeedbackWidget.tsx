@@ -154,9 +154,9 @@ export function FeedbackWidget() {
         onClick={handleOpen}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        className="fixed top-1/2 right-0 z-40 flex -translate-y-1/2 items-center gap-1.5 rounded-l-xl bg-indigo-600 px-2.5 py-3.5 text-xs font-semibold tracking-wide text-white shadow-lg transition-all [writing-mode:vertical-rl] rotate-180 hover:bg-indigo-500 hover:pr-3 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+        className="fixed top-1/2 right-0 z-40 flex -translate-y-1/2 items-center gap-1.5 rounded-l-xl bg-brand-700 px-2.5 py-3.5 text-xs font-semibold tracking-wide text-white shadow-lg transition-all [writing-mode:vertical-rl] rotate-180 hover:bg-brand-800 hover:pr-3 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
       >
-        <MessageSquare className="h-3.5 w-3.5 rotate-90 text-emerald-300" />
+        <MessageSquare className="h-3.5 w-3.5 rotate-90 text-white" />
         <span>{t.feedback.tabLabel}</span>
       </button>
 
@@ -164,23 +164,23 @@ export function FeedbackWidget() {
       {isOpen && (
         <div
           onClick={handleClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 backdrop-blur-xs"
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="feedback-modal-title"
             onClick={(event) => event.stopPropagation()}
-            className="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl sm:p-7"
+            className="relative w-full max-w-lg rounded-2xl border border-line bg-card p-6 text-ink shadow-2xl sm:p-7"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-600">
+                <span className="inline-flex items-center rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
                   CareerGap AI
                 </span>
                 <h2
                   id="feedback-modal-title"
-                  className="mt-1.5 text-xl font-bold text-slate-900"
+                  className="mt-1.5 text-xl font-bold text-ink"
                 >
                   {t.feedback.modalTitle}
                 </h2>
@@ -189,7 +189,7 @@ export function FeedbackWidget() {
                 type="button"
                 onClick={handleClose}
                 aria-label={locale === "vi" ? "Đóng hộp thoại" : "Close modal"}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-chip hover:text-ink"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -197,13 +197,13 @@ export function FeedbackWidget() {
 
             {submitted ? (
               <div className="py-8 text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success-soft text-success">
                   <CheckCircle2 className="h-8 w-8" />
                 </div>
-                <p className="mt-4 text-base font-semibold text-slate-900">
+                <p className="mt-4 text-base font-semibold text-ink">
                   {t.feedback.thankYou}
                 </p>
-                <p className="mt-1.5 text-sm text-slate-500">
+                <p className="mt-1.5 text-sm text-muted">
                   {locale === "vi"
                     ? "Ý kiến của bạn giúp chúng tôi nâng cấp trải nghiệm tìm việc IT và phân tích kỹ năng AI."
                     : "Your input directly helps us improve IT job matching and AI roadmap accuracy."}
@@ -212,14 +212,14 @@ export function FeedbackWidget() {
                   <button
                     type="button"
                     onClick={resetForm}
-                    className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                    className="rounded-xl border border-line px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-brand-50"
                   >
                     {locale === "vi" ? "Gửi góp ý khác" : "Send Another"}
                   </button>
                   <button
                     type="button"
                     onClick={handleClose}
-                    className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
+                    className="rounded-xl bg-brand-700 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-800"
                   >
                     {locale === "vi" ? "Hoàn tất" : "Done"}
                   </button>
@@ -230,7 +230,7 @@ export function FeedbackWidget() {
                 {serverError && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
+                    className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger-ink"
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{serverError}</span>
@@ -239,7 +239,7 @@ export function FeedbackWidget() {
 
                 {/* Topic Pills */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-body">
                     {locale === "vi" ? "Chủ đề" : "Topic"}
                   </label>
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -253,8 +253,8 @@ export function FeedbackWidget() {
                           aria-pressed={selected}
                           className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                             selected
-                              ? "bg-indigo-600 text-white shadow-xs"
-                              : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60"
+                              ? "bg-brand-700 text-white shadow-xs"
+                              : "border border-line-strong bg-card text-ink-2 hover:bg-brand-50"
                           }`}
                         >
                           {locale === "vi" ? TOPIC_LABELS_VI[item] : item}
@@ -263,7 +263,7 @@ export function FeedbackWidget() {
                     })}
                   </div>
                   {errors.topic && (
-                    <p className="mt-1 text-xs font-medium text-rose-600">
+                    <p className="mt-1 text-xs font-medium text-danger-ink">
                       {errors.topic}
                     </p>
                   )}
@@ -271,7 +271,7 @@ export function FeedbackWidget() {
 
                 {/* Star Rating (1-5) */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-body">
                     {locale === "vi" ? "Mức độ hài lòng" : "Rating"}
                   </label>
                   <div
@@ -288,24 +288,24 @@ export function FeedbackWidget() {
                           onClick={() => setRating(star)}
                           aria-label={`${star} ${star === 1 ? "star" : "stars"}`}
                           aria-pressed={rating === star}
-                          className="rounded-lg p-1 transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          className="rounded-lg p-1 transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
                         >
                           <Star
                             className={`h-6 w-6 transition-colors ${
                               filled
-                                ? "fill-amber-400 text-amber-400"
-                                : "text-slate-300"
+                                ? "fill-accent-500 text-accent-500"
+                                : "text-line-strong"
                             }`}
                           />
                         </button>
                       );
                     })}
-                    <span className="ml-2 text-xs font-medium text-slate-500">
+                    <span className="ml-2 text-xs font-medium text-muted">
                       {rating}/5
                     </span>
                   </div>
                   {errors.rating && (
-                    <p className="mt-1 text-xs font-medium text-rose-600">
+                    <p className="mt-1 text-xs font-medium text-danger-ink">
                       {errors.rating}
                     </p>
                   )}
@@ -315,7 +315,7 @@ export function FeedbackWidget() {
                 <div>
                   <label
                     htmlFor="feedback-email"
-                    className="block text-xs font-semibold uppercase tracking-wider text-slate-600"
+                    className="block text-xs font-semibold uppercase tracking-wider text-body"
                   >
                     Email
                   </label>
@@ -330,10 +330,10 @@ export function FeedbackWidget() {
                       }
                     }}
                     placeholder="developer@example.com"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-line-strong bg-card px-3.5 text-sm text-ink placeholder:text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
                   />
                   {errors.email && (
-                    <p className="mt-1 text-xs font-medium text-rose-600">
+                    <p className="mt-1 text-xs font-medium text-danger-ink">
                       {errors.email}
                     </p>
                   )}
@@ -344,11 +344,11 @@ export function FeedbackWidget() {
                   <div className="flex items-center justify-between">
                     <label
                       htmlFor="feedback-detail"
-                      className="block text-xs font-semibold uppercase tracking-wider text-slate-600"
+                      className="block text-xs font-semibold uppercase tracking-wider text-body"
                     >
                       {locale === "vi" ? "Chi tiết góp ý" : "Details"}
                     </label>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-muted">
                       {detail.trim().length}/1000
                     </span>
                   </div>
@@ -367,10 +367,10 @@ export function FeedbackWidget() {
                         ? "Chia sẻ trải nghiệm hoặc đề xuất cải thiện (tối thiểu 5 ký tự)..."
                         : "Tell us what worked well or how we can improve (min 5 characters)..."
                     }
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    className="mt-1.5 w-full rounded-xl border border-line-strong bg-card p-3.5 text-sm text-ink placeholder:text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
                   />
                   {errors.detail && (
-                    <p className="mt-1 text-xs font-medium text-rose-600">
+                    <p className="mt-1 text-xs font-medium text-danger-ink">
                       {errors.detail}
                     </p>
                   )}
@@ -380,14 +380,14 @@ export function FeedbackWidget() {
                   <button
                     type="button"
                     onClick={handleClose}
-                    className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                    className="rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-body transition-colors hover:bg-brand-50"
                   >
                     {locale === "vi" ? "Hủy" : "Cancel"}
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500 disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-xl bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-800 disabled:opacity-60"
                   >
                     {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                     <span>{t.feedback.submitBtn}</span>

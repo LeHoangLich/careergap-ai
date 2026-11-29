@@ -52,6 +52,7 @@ import {
   getRoadmapBudgetHours,
   type RoadmapContext,
 } from "@/lib/roadmap-context";
+import { CHART } from "@/lib/chart-colors";
 
 export { mergePendingCustomSkills };
 
@@ -250,29 +251,32 @@ export async function extractReadablePdfText(bytes: Uint8Array): Promise<string>
 function getScoreTheme(score: number) {
   if (score >= 75) {
     return {
-      stroke: "#10B981",
-      track: "#D1FAE5",
-      badgeBg: "bg-emerald-50 text-emerald-800 ring-emerald-600/20",
-      scoreText: "text-emerald-600",
+      level: "high" as const,
+      stroke: CHART.level.high,
+      track: CHART.track,
+      badgeBg: "bg-success-soft text-success ring-success/20",
+      scoreText: "text-success",
       labelEn: "Strong Role Fit",
       labelVi: "Độ phù hợp Cao",
     };
   }
   if (score >= 50) {
     return {
-      stroke: "#4F46E5",
-      track: "#E0E7FF",
-      badgeBg: "bg-indigo-50 text-indigo-800 ring-indigo-600/20",
-      scoreText: "text-indigo-600",
+      level: "mid" as const,
+      stroke: CHART.level.mid,
+      track: CHART.track,
+      badgeBg: "bg-warning-soft text-warning-ink ring-warning/25",
+      scoreText: "text-warning-ink",
       labelEn: "Promising Fit — Actionable Gaps",
       labelVi: "Khá phù hợp — Có thể bứt phá",
     };
   }
   return {
-    stroke: "#F59E0B",
-    track: "#FEF3C7",
-    badgeBg: "bg-amber-50 text-amber-800 ring-amber-600/25",
-    scoreText: "text-amber-600",
+    level: "low" as const,
+    stroke: CHART.level.low,
+    track: CHART.track,
+    badgeBg: "bg-danger-soft text-danger-ink ring-danger/25",
+    scoreText: "text-danger-ink",
     labelEn: "High Growth Opportunity",
     labelVi: "Cần bổ sung Kỹ năng Trọng tâm",
   };
@@ -289,12 +293,12 @@ function getProviderLabel(
 
 function getPriorityStyle(priority: RoadmapMilestone["priority"]): string {
   if (priority === "High") {
-    return "bg-rose-50 text-rose-700 ring-rose-600/20";
+    return "bg-danger text-white ring-danger";
   }
   if (priority === "Medium") {
-    return "bg-indigo-50 text-indigo-700 ring-indigo-600/20";
+    return "bg-warning-soft text-warning-ink ring-warning/25";
   }
-  return "bg-slate-100 text-slate-700 ring-slate-500/20";
+  return "bg-chip text-ink-2 ring-line-strong";
 }
 
 function completedListToMap(list?: string[]): Record<string, boolean> {
@@ -1009,14 +1013,14 @@ export function CareerGapStudio({
   const scoreTheme = getScoreTheme(clampedScore);
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-20">
+    <div className="min-h-screen bg-surface pb-20">
       {/* Studio Hero Banner */}
-      <section className="border-b border-slate-800 bg-gradient-to-br from-[#0F172A] via-slate-900 to-indigo-950 py-10 text-white sm:py-12">
+      <section className="border-b border-brand-800 bg-brand-700 py-10 text-white sm:py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
             <div className="max-w-3xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-300">
-                <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/15 px-3.5 py-1 text-xs font-semibold text-white">
+                <Sparkles className="h-3.5 w-3.5 text-accent-400" />
                 <span>
                   {isVi
                     ? "AI Skill Gap Engine 2.0 • Chấm điểm CV & Lộ trình Học tập"
@@ -1027,7 +1031,7 @@ export function CareerGapStudio({
               <h1 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-4xl">
                 {t.careerGap.title}
               </h1>
-              <p className="mt-2.5 text-sm leading-relaxed text-slate-300 sm:text-base">
+              <p className="mt-2.5 text-sm leading-relaxed text-white/80 sm:text-base">
                 {t.careerGap.subtitle}
               </p>
             </div>
@@ -1036,18 +1040,18 @@ export function CareerGapStudio({
               <button
                 type="button"
                 onClick={handleLoadSampleCv}
-                className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-2.5 text-xs font-bold text-emerald-200 transition-colors hover:bg-emerald-500/25 sm:text-sm"
+                className="inline-flex items-center gap-2 rounded-xl bg-accent-500 px-4 py-2.5 text-xs font-bold text-brand-950 shadow-xs transition-colors hover:bg-accent-400 sm:text-sm"
               >
-                <Wand2 className="h-4 w-4 text-emerald-300" />
+                <Wand2 className="h-4 w-4 text-brand-950" />
                 <span>
                   {isVi ? "Thử ngay với CV Mẫu" : "Load Sample Developer CV"}
                 </span>
               </button>
               <Link
                 href="/it-jobs"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:border-slate-600 hover:text-white sm:text-sm"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/20 sm:text-sm"
               >
-                <Briefcase className="h-4 w-4 text-indigo-400" />
+                <Briefcase className="h-4 w-4 text-white" />
                 <span>
                   {isVi
                     ? `${jobs.length} Việc làm IT`
@@ -1069,16 +1073,16 @@ export function CareerGapStudio({
             className="space-y-6 lg:col-span-5"
           >
             {/* 1. Target Mode Switch & Role Selector */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6">
+            <section className="rounded-2xl border border-line bg-card p-5 shadow-2xs sm:p-6">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-700 text-white">
                   <Target className="h-4 w-4" />
                 </span>
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">
+                  <h2 className="text-base font-bold text-ink">
                     {t.careerGap.targetJobLabel}
                   </h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted">
                     {isVi
                       ? "Chọn vị trí thực tế đang tuyển hoặc tự nhập vai trò mơ ước"
                       : "Benchmark against an open IT job or define a custom target role"}
@@ -1090,7 +1094,7 @@ export function CareerGapStudio({
               <div
                 role="tablist"
                 aria-label="Target role mode"
-                className="mt-4 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1"
+                className="mt-4 grid grid-cols-2 gap-1.5 rounded-xl bg-chip p-1"
               >
                 <button
                   type="button"
@@ -1103,8 +1107,8 @@ export function CareerGapStudio({
                   disabled={jobs.length === 0}
                   className={`rounded-lg px-3 py-2 text-xs font-bold transition-all sm:text-sm ${
                     targetMode === "job"
-                      ? "bg-white text-indigo-700 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
+                      ? "bg-card text-brand-700 shadow-xs"
+                      : "text-body hover:text-ink"
                   } disabled:opacity-50`}
                 >
                   {isVi ? "Chọn Việc làm IT mở" : "Select an Open IT Job"}
@@ -1119,8 +1123,8 @@ export function CareerGapStudio({
                   }}
                   className={`rounded-lg px-3 py-2 text-xs font-bold transition-all sm:text-sm ${
                     targetMode === "custom"
-                      ? "bg-white text-indigo-700 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
+                      ? "bg-card text-brand-700 shadow-xs"
+                      : "text-body hover:text-ink"
                   }`}
                 >
                   {isVi ? "Tự nhập Vị trí" : "Custom Target Role"}
@@ -1143,7 +1147,7 @@ export function CareerGapStudio({
                         setSelectedJobSlug(e.target.value);
                         setErrorMessage(null);
                       }}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 shadow-2xs transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                      className="w-full rounded-xl border border-line-strong bg-card px-3.5 py-2.5 text-sm font-semibold text-ink shadow-2xs transition-colors focus:border-brand-600 focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 focus:outline-none"
                     >
                       {jobs.map((job) => (
                         <option key={job.id} value={job.slug}>
@@ -1154,13 +1158,13 @@ export function CareerGapStudio({
                   </div>
 
                   {/* Selected Job Required Skill Preview Card */}
-                  <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3.5">
+                  <div className="rounded-xl border border-brand-200 bg-brand-50 p-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-slate-900">
+                        <p className="truncate text-sm font-bold text-ink">
                           {selectedJob.title}
                         </p>
-                        <p className="mt-0.5 text-xs font-medium text-slate-600">
+                        <p className="mt-0.5 text-xs font-medium text-body">
                           {selectedJob.company.name}
                           {selectedJob.city ? ` • ${selectedJob.city}` : ""}
                           {typeof selectedJob.salaryMin === "number" &&
@@ -1175,7 +1179,7 @@ export function CareerGapStudio({
                       </div>
                       <Link
                         href={`/it-jobs/${selectedJob.slug}`}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200 transition-colors hover:bg-indigo-100"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-card px-2.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-inset ring-brand-200 transition-colors hover:bg-brand-100"
                       >
                         <span>{isVi ? "Xem JD" : "View JD"}</span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
@@ -1183,14 +1187,14 @@ export function CareerGapStudio({
                     </div>
 
                     <div className="mt-3">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-900/70">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-brand-900">
                         {isVi ? "Kỹ năng Yêu cầu:" : "Required Stack:"}
                       </p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {selectedJob.skills.map((skill) => (
                           <span
                             key={`${selectedJob.id}-${skill}`}
-                            className="rounded-md bg-white px-2 py-0.5 text-xs font-semibold text-indigo-800 ring-1 ring-inset ring-indigo-200/90"
+                            className="rounded-md bg-card px-2 py-0.5 text-xs font-semibold text-ink-2 ring-1 ring-inset ring-line"
                           >
                             {skill}
                           </span>
@@ -1204,7 +1208,7 @@ export function CareerGapStudio({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="custom-target-role-input"
-                      className="block text-xs font-semibold text-slate-700"
+                      className="block text-xs font-semibold text-ink-2"
                     >
                       {isVi
                         ? "Chức danh / Vị trí Mục tiêu"
@@ -1223,9 +1227,9 @@ export function CareerGapStudio({
                           ? "VD: Senior AI Engineer, Lead DevOps Architect..."
                           : "e.g. Senior AI Engineer, Lead Cloud Architect..."
                       }
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                      className="w-full rounded-xl border border-line-strong bg-card px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-brand-600 focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 focus:outline-none"
                     />
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted">
                       {isVi
                         ? "AI sẽ tự động suy luận bộ kỹ năng chuẩn công nghiệp cho vai trò bạn nhập."
                         : "CareerGap AI automatically infers industry-standard core skills for any custom role."}
@@ -1234,13 +1238,13 @@ export function CareerGapStudio({
 
                   {/* 6-Level Rubric Selector */}
                   <div className="space-y-1.5">
-                    <span className="block text-xs font-semibold text-slate-700">
+                    <span className="block text-xs font-semibold text-ink-2">
                       {isVi ? "Cấp độ Mục tiêu (Rubric)" : "Target Level (Rubric)"}
                     </span>
                     <div
                       role="radiogroup"
                       aria-label={isVi ? "Cấp độ mục tiêu" : "Target level"}
-                      className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1 sm:grid-cols-6"
+                      className="grid grid-cols-3 gap-1.5 rounded-xl bg-chip p-1 sm:grid-cols-6"
                     >
                       {CAREER_LEVELS.map((level) => {
                         const isSelected = targetLevel === level;
@@ -1253,8 +1257,8 @@ export function CareerGapStudio({
                             onClick={() => setTargetLevel(level)}
                             className={`rounded-lg px-2 py-1.5 text-xs font-bold transition-all ${
                               isSelected
-                                ? "bg-indigo-600 text-white shadow-xs"
-                                : "text-slate-600 hover:bg-white/70 hover:text-slate-900"
+                                ? "bg-brand-700 text-white shadow-xs"
+                                : "text-body hover:bg-brand-50 hover:text-ink"
                             }`}
                           >
                             {level}
@@ -1265,11 +1269,11 @@ export function CareerGapStudio({
                   </div>
 
                   {/* Paste Real Job Description (JD) & AI Parse */}
-                  <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+                  <div className="space-y-2 rounded-xl border border-line bg-surface p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <label
                         htmlFor="custom-jd-textarea"
-                        className="text-xs font-semibold text-slate-700"
+                        className="text-xs font-semibold text-ink-2"
                       >
                         {isVi
                           ? "Dán Mô tả Công việc (JD thực tế)"
@@ -1279,7 +1283,7 @@ export function CareerGapStudio({
                         type="button"
                         onClick={handleParseJd}
                         disabled={isParsingJd}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-brand-800 disabled:cursor-not-allowed disabled:bg-chip disabled:text-disabled"
                       >
                         {isParsingJd ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1311,11 +1315,11 @@ export function CareerGapStudio({
                           ? "Dán toàn bộ JD (yêu cầu kỹ năng, số năm kinh nghiệm, quyền lợi...) để AI bóc tách Must-have / Nice-to-have..."
                           : "Paste the full JD (requirements, years of experience, stack...) to extract Must-have / Nice-to-have skills..."
                       }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                      className="w-full rounded-lg border border-line-strong bg-card px-3 py-2 text-xs leading-relaxed text-ink placeholder:text-muted focus:border-brand-600 focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 focus:outline-none"
                     />
 
                     {jdParseError && (
-                      <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                      <div className="flex items-start gap-2 rounded-lg border border-danger/25 bg-danger-soft px-3 py-2 text-xs font-medium text-danger-ink">
                         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>{jdParseError}</span>
                       </div>
@@ -1324,15 +1328,15 @@ export function CareerGapStudio({
                     {(mustHaveSkills.length > 0 ||
                       niceToHaveSkills.length > 0 ||
                       minYearsExperience !== null) && (
-                      <div className="space-y-3 rounded-lg border border-indigo-100 bg-white p-3">
+                      <div className="space-y-3 rounded-lg border border-brand-200 bg-card p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-900/70">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-brand-900">
                             {isVi
                               ? "Yêu cầu đã bóc tách (có thể chỉnh sửa)"
                               : "Extracted Requirements (Editable)"}
                           </span>
                           {minYearsExperience !== null && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-inset ring-amber-200">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-700 ring-1 ring-inset ring-brand-200">
                               <Clock className="h-3 w-3" />
                               <span>
                                 {isVi
@@ -1345,7 +1349,7 @@ export function CareerGapStudio({
 
                         {/* Must-have Skills */}
                         <div className="space-y-1.5">
-                          <p className="text-[11px] font-bold text-slate-700">
+                          <p className="text-[11px] font-bold text-ink-2">
                             {isVi
                               ? "Must-have (Điều kiện cần)"
                               : "Must-have (Required)"}
@@ -1354,7 +1358,7 @@ export function CareerGapStudio({
                             {mustHaveSkills.map((skill) => (
                               <span
                                 key={`must-${skill}`}
-                                className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-800 ring-1 ring-inset ring-indigo-200"
+                                className="inline-flex items-center gap-1 rounded-md bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-900 ring-1 ring-inset ring-brand-200"
                               >
                                 <span>{skill}</span>
                                 <button
@@ -1363,7 +1367,7 @@ export function CareerGapStudio({
                                     handleRemoveMustHaveSkill(skill)
                                   }
                                   aria-label={`Remove ${skill}`}
-                                  className="rounded-xs text-indigo-500 hover:text-indigo-900"
+                                  className="rounded-xs text-brand-700 hover:text-brand-950"
                                 >
                                   <X className="h-3 w-3" />
                                 </button>
@@ -1388,12 +1392,12 @@ export function CareerGapStudio({
                                   ? "Thêm kỹ năng Must-have..."
                                   : "Add must-have skill..."
                               }
-                              className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                              className="flex-1 rounded-lg border border-line-strong bg-surface px-2.5 py-1 text-xs text-ink placeholder:text-muted focus:border-brand-600 focus:bg-card focus:outline-none"
                             />
                             <button
                               type="button"
                               onClick={handleAddMustHaveSkill}
-                              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                              className="inline-flex items-center gap-1 rounded-lg bg-chip px-2.5 py-1 text-xs font-semibold text-ink-2 hover:bg-brand-50"
                             >
                               <Plus className="h-3 w-3" />
                               <span>{isVi ? "Thêm" : "Add"}</span>
@@ -1403,7 +1407,7 @@ export function CareerGapStudio({
 
                         {/* Nice-to-have Skills */}
                         <div className="space-y-1.5">
-                          <p className="text-[11px] font-bold text-slate-700">
+                          <p className="text-[11px] font-bold text-ink-2">
                             {isVi
                               ? "Nice-to-have (Điểm cộng)"
                               : "Nice-to-have (Bonus)"}
@@ -1412,7 +1416,7 @@ export function CareerGapStudio({
                             {niceToHaveSkills.map((skill) => (
                               <span
                                 key={`nice-${skill}`}
-                                className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200"
+                                className="inline-flex items-center gap-1 rounded-md bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-900 ring-1 ring-inset ring-brand-200"
                               >
                                 <span>{skill}</span>
                                 <button
@@ -1421,7 +1425,7 @@ export function CareerGapStudio({
                                     handleRemoveNiceToHaveSkill(skill)
                                   }
                                   aria-label={`Remove ${skill}`}
-                                  className="rounded-xs text-emerald-600 hover:text-emerald-900"
+                                  className="rounded-xs text-brand-700 hover:text-brand-950"
                                 >
                                   <X className="h-3 w-3" />
                                 </button>
@@ -1446,12 +1450,12 @@ export function CareerGapStudio({
                                   ? "Thêm kỹ năng Nice-to-have..."
                                   : "Add nice-to-have skill..."
                               }
-                              className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                              className="flex-1 rounded-lg border border-line-strong bg-surface px-2.5 py-1 text-xs text-ink placeholder:text-muted focus:border-brand-600 focus:bg-card focus:outline-none"
                             />
                             <button
                               type="button"
                               onClick={handleAddNiceToHaveSkill}
-                              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                              className="inline-flex items-center gap-1 rounded-lg bg-chip px-2.5 py-1 text-xs font-semibold text-ink-2 hover:bg-brand-50"
                             >
                               <Plus className="h-3 w-3" />
                               <span>{isVi ? "Thêm" : "Add"}</span>
@@ -1468,18 +1472,18 @@ export function CareerGapStudio({
             {/* 2. CV Upload & Text Input (#upload deep-link target) */}
             <section
               id="upload"
-              className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6"
+              className="scroll-mt-24 rounded-2xl border border-line bg-card p-5 shadow-2xs sm:p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-700 text-white">
                     <FileText className="h-4 w-4" />
                   </span>
                   <div>
-                    <h2 className="text-base font-bold text-slate-900">
+                    <h2 className="text-base font-bold text-ink">
                       {t.careerGap.uploadCvLabel}
                     </h2>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted">
                       {isVi
                         ? "Hỗ trợ .txt, .md, .json, .csv, .pdf hoặc dán trực tiếp"
                         : "Supports .txt, .md, .json, .csv, .pdf or direct text editing"}
@@ -1490,9 +1494,9 @@ export function CareerGapStudio({
                 <button
                   type="button"
                   onClick={handleLoadSampleCv}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-600/20 transition-colors hover:bg-emerald-100"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-bold text-ink transition-colors hover:bg-brand-50"
                 >
-                  <Wand2 className="h-3.5 w-3.5" />
+                  <Wand2 className="h-3.5 w-3.5 text-brand-700" />
                   <span>
                     {isVi ? "Tải CV Mẫu Developer" : "Load Sample Developer CV"}
                   </span>
@@ -1511,10 +1515,10 @@ export function CareerGapStudio({
                 />
                 <label
                   htmlFor="cv-file-upload"
-                  className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/80 px-4 py-3 text-xs transition-colors hover:border-indigo-400 hover:bg-indigo-50/40"
+                  className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-line-strong bg-surface px-4 py-3 text-xs transition-colors hover:border-brand-700/40 hover:bg-brand-50"
                 >
-                  <span className="flex items-center gap-2.5 font-semibold text-slate-700">
-                    <Upload className="h-4 w-4 text-indigo-600" />
+                  <span className="flex items-center gap-2.5 font-semibold text-ink-2">
+                    <Upload className="h-4 w-4 text-brand-700" />
                     <span>
                       {uploadedFileName
                         ? uploadedFileName
@@ -1523,14 +1527,14 @@ export function CareerGapStudio({
                           : "Choose CV file (.txt, .md, .json, .csv, .pdf)"}
                     </span>
                   </span>
-                  <span className="shrink-0 rounded-lg bg-white px-2.5 py-1 font-bold text-indigo-600 shadow-2xs ring-1 ring-slate-200">
+                  <span className="shrink-0 rounded-lg bg-card px-2.5 py-1 font-bold text-brand-700 shadow-2xs ring-1 ring-line">
                     {isVi ? "Chọn tệp" : "Browse"}
                   </span>
                 </label>
               </div>
 
               {uploadNotice && (
-                <p className="mt-2.5 rounded-lg bg-emerald-50/80 px-3 py-2 text-xs font-medium text-emerald-800 ring-1 ring-inset ring-emerald-600/15">
+                <p className="mt-2.5 rounded-lg bg-success-soft px-3 py-2 text-xs font-medium text-success ring-1 ring-inset ring-success/20">
                   {uploadNotice}
                 </p>
               )}
@@ -1540,7 +1544,7 @@ export function CareerGapStudio({
                 <div className="mb-1.5 flex items-center justify-between text-xs">
                   <label
                     htmlFor="cv-textarea"
-                    className="font-semibold text-slate-700"
+                    className="font-semibold text-ink-2"
                   >
                     {isVi ? "Nội dung CV / Kinh nghiệm" : "CV Summary & Experience"}
                   </label>
@@ -1554,7 +1558,7 @@ export function CareerGapStudio({
                         setParsedCv(null);
                         setCvParseError(null);
                       }}
-                      className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-rose-600"
+                      className="inline-flex items-center gap-1 font-medium text-muted hover:text-danger-ink"
                     >
                       <Trash2 className="h-3 w-3" />
                       <span>{isVi ? "Xóa CV" : "Clear"}</span>
@@ -1571,7 +1575,7 @@ export function CareerGapStudio({
                     setErrorMessage(null);
                   }}
                   placeholder={t.careerGap.pasteCvPlaceholder}
-                  className="w-full rounded-xl border border-slate-300 bg-white p-3.5 text-xs leading-relaxed text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none sm:text-sm"
+                  className="w-full rounded-xl border border-line-strong bg-card p-3.5 text-xs leading-relaxed text-ink placeholder:text-muted focus:border-brand-600 focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 focus:outline-none sm:text-sm"
                 />
 
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -1579,7 +1583,7 @@ export function CareerGapStudio({
                     type="button"
                     onClick={handleParseCv}
                     disabled={isParsingCv || cvText.trim().length < 30}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 disabled:cursor-not-allowed disabled:bg-chip disabled:text-disabled disabled:border-line"
                   >
                     {isParsingCv ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1598,7 +1602,7 @@ export function CareerGapStudio({
                   </button>
 
                   {parsedCv && (
-                    <span className="text-[11px] font-medium text-emerald-700">
+                    <span className="text-[11px] font-medium text-success">
                       {isVi
                         ? "Đã chuẩn hóa CV — xem trước dữ liệu AI sẽ phân tích từ CV của bạn."
                         : "CV structured — preview of what AI will analyze from your CV."}
@@ -1607,21 +1611,21 @@ export function CareerGapStudio({
                 </div>
 
                 {cvParseError && (
-                  <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-600/15">
+                  <p className="mt-2 rounded-lg bg-danger-soft px-3 py-2 text-xs font-medium text-danger-ink ring-1 ring-inset ring-danger/20">
                     {cvParseError}
                   </p>
                 )}
 
                 {parsedCv && (
-                  <div className="mt-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+                  <div className="mt-3.5 rounded-xl border border-brand-200 bg-brand-50 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900">
+                        <p className="text-xs font-bold text-ink">
                           {isVi ? "Xem trước CV đã chuẩn hóa" : "Structured CV Preview"}
                           {parsedCv.candidateName ? ` · ${parsedCv.candidateName}` : ""}
                         </p>
                         {parsedCv.summary && (
-                          <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">
+                          <p className="mt-0.5 line-clamp-2 text-xs text-body">
                             {parsedCv.summary}
                           </p>
                         )}
@@ -1630,7 +1634,7 @@ export function CareerGapStudio({
                         type="button"
                         onClick={() => setParsedCv(null)}
                         aria-label={isVi ? "Đóng xem trước CV" : "Dismiss CV preview"}
-                        className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-slate-700"
+                        className="rounded-lg p-1 text-muted transition-colors hover:bg-chip hover:text-ink"
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -1638,22 +1642,22 @@ export function CareerGapStudio({
 
                     {/* Total Years Experience (Read-only Preview) */}
                     <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-700">
+                      <span className="text-xs font-semibold text-ink-2">
                         {isVi ? "Kinh nghiệm:" : "Experience:"}
                       </span>
-                      <span className="inline-flex items-center rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-900">
+                      <span className="inline-flex items-center rounded-lg border border-brand-200 bg-card px-2.5 py-1 text-xs font-bold text-ink">
                         {parsedCv.totalYearsExperience}
                       </span>
-                      <span className="text-xs text-slate-600">
+                      <span className="text-xs text-body">
                         {isVi ? "năm kinh nghiệm" : "years exp"}
                       </span>
                     </div>
 
                     {/* Extracted Skills + Apply Button */}
                     {parsedCv.skills.length > 0 && (
-                      <div className="mt-3 border-t border-emerald-200/70 pt-3">
+                      <div className="mt-3 border-t border-brand-200 pt-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-body">
                             {isVi
                               ? `Kỹ năng trích xuất (${parsedCv.skills.length})`
                               : `Extracted Skills (${parsedCv.skills.length})`}
@@ -1661,7 +1665,7 @@ export function CareerGapStudio({
                           <button
                             type="button"
                             onClick={handleApplyParsedCvSkills}
-                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-2xs transition-colors hover:bg-emerald-700"
+                            className="inline-flex items-center gap-1 rounded-lg bg-brand-700 px-2.5 py-1 text-[11px] font-bold text-white shadow-2xs transition-colors hover:bg-brand-800"
                           >
                             <Check className="h-3 w-3" />
                             <span>
@@ -1673,7 +1677,7 @@ export function CareerGapStudio({
                           {parsedCv.skills.map((skill) => (
                             <span
                               key={`parsed-skill-${skill}`}
-                              className="inline-flex items-center rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700"
+                              className="inline-flex items-center rounded-full border border-line bg-card px-2.5 py-0.5 text-[11px] font-semibold text-ink-2"
                             >
                               {skill}
                             </span>
@@ -1684,23 +1688,23 @@ export function CareerGapStudio({
 
                     {/* Experiences List */}
                     {parsedCv.experiences.length > 0 && (
-                      <div className="mt-3 border-t border-emerald-200/70 pt-3">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      <div className="mt-3 border-t border-brand-200 pt-3">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-body">
                           {isVi ? "Kinh nghiệm làm việc" : "Experiences"}
                         </p>
                         <ul className="mt-1.5 space-y-1.5">
                           {parsedCv.experiences.map((exp, idx) => (
                             <li
                               key={`parsed-exp-${idx}`}
-                              className="rounded-lg bg-white/80 px-2.5 py-1.5 text-xs text-slate-700 ring-1 ring-slate-200/80"
+                              className="rounded-lg bg-card px-2.5 py-1.5 text-xs text-ink-2 ring-1 ring-line"
                             >
                               <div className="flex flex-wrap items-baseline justify-between gap-1">
-                                <span className="font-semibold text-slate-900">
+                                <span className="font-semibold text-ink">
                                   {exp.role || (isVi ? "Vị trí" : "Role")}
                                   {exp.company ? ` · ${exp.company}` : ""}
                                 </span>
                                 {exp.period && (
-                                  <span className="text-[11px] text-slate-500">
+                                  <span className="text-[11px] text-muted">
                                     {exp.period}
                                   </span>
                                 )}
@@ -1713,17 +1717,17 @@ export function CareerGapStudio({
 
                     {/* Projects List */}
                     {parsedCv.projects.length > 0 && (
-                      <div className="mt-3 border-t border-emerald-200/70 pt-3">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      <div className="mt-3 border-t border-brand-200 pt-3">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-body">
                           {isVi ? "Dự án nổi bật" : "Projects"}
                         </p>
                         <ul className="mt-1.5 space-y-1.5">
                           {parsedCv.projects.map((proj, idx) => (
                             <li
                               key={`parsed-proj-${idx}`}
-                              className="rounded-lg bg-white/80 px-2.5 py-1.5 text-xs text-slate-700 ring-1 ring-slate-200/80"
+                              className="rounded-lg bg-card px-2.5 py-1.5 text-xs text-ink-2 ring-1 ring-line"
                             >
-                              <p className="font-semibold text-slate-900">
+                              <p className="font-semibold text-ink">
                                 {proj.name}
                               </p>
                               {proj.techStack.length > 0 && (
@@ -1731,7 +1735,7 @@ export function CareerGapStudio({
                                   {proj.techStack.map((tech) => (
                                     <span
                                       key={`proj-${idx}-tech-${tech}`}
-                                      className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                                      className="rounded-md bg-chip px-1.5 py-0.5 text-[10px] font-medium text-ink-2"
                                     >
                                       {tech}
                                     </span>
@@ -1749,17 +1753,17 @@ export function CareerGapStudio({
             </section>
 
             {/* 3. Interactive Current Skills Selector */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6">
+            <section className="rounded-2xl border border-line bg-card p-5 shadow-2xs sm:p-6">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-600/15">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200">
                     <Layers className="h-4 w-4" />
                   </span>
                   <div>
-                    <h2 className="text-base font-bold text-slate-900">
+                    <h2 className="text-base font-bold text-ink">
                       {t.careerGap.currentSkillsLabel}
                     </h2>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted">
                       {isVi
                         ? "Bấm chọn nhanh hoặc nhập kỹ năng riêng (Enter để thêm)"
                         : "Toggle popular skills or add custom tags (Enter to add)"}
@@ -1771,7 +1775,7 @@ export function CareerGapStudio({
                   <button
                     type="button"
                     onClick={() => setCurrentSkills([])}
-                    className="text-xs font-semibold text-slate-500 hover:text-rose-600"
+                    className="text-xs font-semibold text-muted hover:text-danger-ink"
                   >
                     {isVi
                       ? `Bỏ chọn (${currentSkills.length})`
@@ -1792,11 +1796,11 @@ export function CareerGapStudio({
                       aria-pressed={active}
                       className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
                         active
-                          ? "bg-indigo-600 text-white shadow-2xs ring-1 ring-indigo-600"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900"
+                          ? "bg-brand-700 text-white shadow-2xs ring-1 ring-brand-700"
+                          : "border border-line-strong bg-card text-ink-2 hover:bg-brand-50"
                       }`}
                     >
-                      {active && <Check className="h-3 w-3 text-emerald-300" />}
+                      {active && <Check className="h-3 w-3 text-white" />}
                       <span>{skill}</span>
                     </button>
                   );
@@ -1805,13 +1809,13 @@ export function CareerGapStudio({
 
               {/* Custom-Added Skill Pills */}
               {customOnlySkills.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
+                <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
                   {customOnlySkills.map((skill) => (
                     <button
                       key={`custom-${skill}`}
                       type="button"
                       onClick={() => toggleSkill(skill)}
-                      className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700"
+                      className="inline-flex items-center gap-1 rounded-full bg-brand-700 px-3 py-1 text-xs font-semibold text-white shadow-2xs hover:bg-brand-800"
                     >
                       <span>{skill}</span>
                       <X className="h-3 w-3" />
@@ -1833,12 +1837,12 @@ export function CareerGapStudio({
                       : "Add custom skill (e.g. GraphQL, Redis, Rust)..."
                   }
                   aria-label="Custom skill tag"
-                  className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none sm:text-sm"
+                  className="min-w-0 flex-1 rounded-xl border border-line-strong bg-card px-3.5 py-2 text-xs text-ink placeholder:text-muted focus:border-brand-600 focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 focus:outline-none sm:text-sm"
                 />
                 <button
                   type="button"
                   onClick={handleAddCustomSkill}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-line bg-card px-3.5 py-2 text-xs font-bold text-ink transition-colors hover:bg-brand-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>{isVi ? "Thêm" : "Add"}</span>
@@ -1847,17 +1851,17 @@ export function CareerGapStudio({
             </section>
 
             {/* 4. Roadmap Context Card */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6">
+            <section className="rounded-2xl border border-line bg-card p-5 shadow-2xs sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-600/15">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200">
                     <Clock className="h-4 w-4" />
                   </span>
                   <div>
-                    <h2 className="text-base font-bold text-slate-900">
+                    <h2 className="text-base font-bold text-ink">
                       {isVi ? "Ngữ cảnh Lộ trình Học" : "Roadmap Context"}
                     </h2>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted">
                       {isVi
                         ? "Điều chỉnh thời lượng và mục tiêu công ty để tối ưu lộ trình"
                         : "Tune weekly hours, timeline, and target company style"}
@@ -1865,7 +1869,7 @@ export function CareerGapStudio({
                   </div>
                 </div>
 
-                <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
+                <span className="inline-flex items-center rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700 ring-1 ring-inset ring-brand-200">
                   {(() => {
                     const budget = getRoadmapBudgetHours(roadmapContext);
                     return isVi
@@ -1878,7 +1882,7 @@ export function CareerGapStudio({
               <div className="mt-4 space-y-3">
                 {/* Hours / week */}
                 <div>
-                  <p className="mb-1.5 text-xs font-semibold text-slate-700">
+                  <p className="mb-1.5 text-xs font-semibold text-ink-2">
                     {isVi ? "Thời gian học mỗi tuần" : "Hours/week"}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -1897,8 +1901,8 @@ export function CareerGapStudio({
                           aria-pressed={active}
                           className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
                             active
-                              ? "bg-indigo-600 text-white shadow-2xs ring-1 ring-indigo-600"
-                              : "bg-slate-100 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900"
+                              ? "bg-brand-700 text-white shadow-2xs ring-1 ring-brand-700"
+                              : "border border-line-strong bg-card text-ink-2 hover:bg-brand-50"
                           }`}
                         >
                           {hours}h
@@ -1910,7 +1914,7 @@ export function CareerGapStudio({
 
                 {/* Target timeline */}
                 <div>
-                  <p className="mb-1.5 text-xs font-semibold text-slate-700">
+                  <p className="mb-1.5 text-xs font-semibold text-ink-2">
                     {isVi ? "Mốc phỏng vấn" : "Target timeline"}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -1929,8 +1933,8 @@ export function CareerGapStudio({
                           aria-pressed={active}
                           className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
                             active
-                              ? "bg-indigo-600 text-white shadow-2xs ring-1 ring-indigo-600"
-                              : "bg-slate-100 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900"
+                              ? "bg-brand-700 text-white shadow-2xs ring-1 ring-brand-700"
+                              : "border border-line-strong bg-card text-ink-2 hover:bg-brand-50"
                           }`}
                         >
                           {isVi ? `${weeks} tuần` : `${weeks}w`}
@@ -1942,7 +1946,7 @@ export function CareerGapStudio({
 
                 {/* Company type */}
                 <div>
-                  <p className="mb-1.5 text-xs font-semibold text-slate-700">
+                  <p className="mb-1.5 text-xs font-semibold text-ink-2">
                     {isVi ? "Loại hình công ty" : "Company type"}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -1961,8 +1965,8 @@ export function CareerGapStudio({
                           aria-pressed={active}
                           className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
                             active
-                              ? "bg-indigo-600 text-white shadow-2xs ring-1 ring-indigo-600"
-                              : "bg-slate-100 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900"
+                              ? "bg-brand-700 text-white shadow-2xs ring-1 ring-brand-700"
+                              : "border border-line-strong bg-card text-ink-2 hover:bg-brand-50"
                           }`}
                         >
                           {companyType}
@@ -1978,9 +1982,9 @@ export function CareerGapStudio({
             {errorMessage && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800 sm:text-sm"
+                className="flex items-start gap-2.5 rounded-xl border border-danger/25 bg-danger-soft p-4 text-xs font-semibold text-danger-ink sm:text-sm"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
                 <span>{errorMessage}</span>
               </div>
             )}
@@ -1988,11 +1992,11 @@ export function CareerGapStudio({
             <button
               type="submit"
               disabled={isAnalyzing}
-              className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-6 py-4 text-sm font-bold text-white shadow-md transition-all hover:from-indigo-500 hover:to-indigo-600 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-70 sm:text-base"
+              className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-brand-700 px-6 py-4 text-sm font-bold text-white shadow-md transition-all hover:bg-brand-800 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-chip disabled:text-disabled sm:text-base"
             >
               {isAnalyzing ? (
                 <>
-                  <Loader2 className="h-5 w-5 animate-spin text-emerald-300" />
+                  <Loader2 className="h-5 w-5 animate-spin text-white" />
                   <span>
                     {isVi
                       ? "Đang phân tích CV & tạo lộ trình AI..."
@@ -2001,7 +2005,7 @@ export function CareerGapStudio({
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-5 w-5 text-emerald-300" />
+                  <Sparkles className="h-5 w-5 text-white" />
                   <span>
                     {isVi
                       ? "Phân tích Khoảng cách Kỹ năng"
@@ -2012,15 +2016,15 @@ export function CareerGapStudio({
             </button>
 
             {rateLimit && (
-              <p className="text-center text-xs text-slate-500">
+              <p className="text-center text-xs text-muted">
                 {isVi ? (
                   <>
                     Còn{" "}
                     <span
                       className={`font-bold ${
                         rateLimit.remaining === 0
-                          ? "text-rose-600"
-                          : "text-indigo-600"
+                          ? "text-danger-ink"
+                          : "text-brand-700"
                       }`}
                     >
                       {rateLimit.remaining}/{rateLimit.limit}
@@ -2032,8 +2036,8 @@ export function CareerGapStudio({
                     <span
                       className={`font-bold ${
                         rateLimit.remaining === 0
-                          ? "text-rose-600"
-                          : "text-indigo-600"
+                          ? "text-danger-ink"
+                          : "text-brand-700"
                       }`}
                     >
                       {rateLimit.remaining}/{rateLimit.limit}
@@ -2050,11 +2054,11 @@ export function CareerGapStudio({
             {activeAnalysis ? (
               <>
                 {/* 1. Match Score Card */}
-                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                  <div className="border-b border-slate-100 bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950 px-6 py-4 text-white">
+                <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+                  <div className="border-b border-brand-800 bg-brand-700 px-6 py-4 text-white">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-accent-400">
                           {t.careerGap.matchScore}
                         </p>
                         <div className="flex flex-wrap items-center gap-2">
@@ -2062,12 +2066,12 @@ export function CareerGapStudio({
                             {activeAnalysis.targetRole}
                           </h2>
                           {activeAnalysis.targetLevel && (
-                            <span className="inline-flex shrink-0 items-center rounded-full border border-indigo-400/35 bg-indigo-500/20 px-2.5 py-0.5 text-xs font-bold text-indigo-200">
+                            <span className="inline-flex shrink-0 items-center rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-xs font-bold text-white">
                               {activeAnalysis.targetLevel}
                             </span>
                           )}
                           {activeAnalysis.roadmapContext && (
-                            <span className="inline-flex shrink-0 items-center rounded-full border border-amber-400/35 bg-amber-500/20 px-2.5 py-0.5 text-xs font-semibold text-amber-200">
+                            <span className="inline-flex shrink-0 items-center rounded-full border border-white/20 bg-brand-800 px-2.5 py-0.5 text-xs font-semibold text-white">
                               {activeAnalysis.roadmapContext.hoursPerWeek}h/
                               {isVi ? "tuần" : "wk"} ·{" "}
                               {activeAnalysis.roadmapContext.targetWeeks}
@@ -2079,7 +2083,7 @@ export function CareerGapStudio({
                         {activeAnalysis.job && (
                           <Link
                             href={`/it-jobs/${activeAnalysis.job.slug}`}
-                            className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-indigo-200 hover:text-emerald-300"
+                            className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-white/80 hover:text-white hover:underline"
                           >
                             <span>{activeAnalysis.job.company.name}</span>
                             <ArrowUpRight className="h-3.5 w-3.5" />
@@ -2090,13 +2094,13 @@ export function CareerGapStudio({
                       {/* AI Provider Badge & Export Markdown */}
                       <div className="flex flex-wrap items-center gap-2">
                         {activeAnalysis.cached === true && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-200 backdrop-blur-xs">
-                            <DatabaseZap className="h-3.5 w-3.5 text-emerald-300" />
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3 py-1 text-xs font-bold text-white">
+                            <DatabaseZap className="h-3.5 w-3.5 text-accent-400" />
                             <span>{isVi ? "Đã lưu đệm" : "Cached"}</span>
                           </span>
                         )}
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold text-emerald-300 backdrop-blur-xs">
-                          <Cpu className="h-3.5 w-3.5 text-indigo-300" />
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-500 px-3 py-1 text-xs font-bold text-brand-950">
+                          <Cpu className="h-3.5 w-3.5 text-brand-950" />
                           <span>{getProviderLabel(activeAnalysis.provider)}</span>
                         </span>
                         <button
@@ -2104,7 +2108,7 @@ export function CareerGapStudio({
                           onClick={handleExportMarkdown}
                           className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-white/20"
                         >
-                          <Download className="h-3.5 w-3.5 text-emerald-300" />
+                          <Download className="h-3.5 w-3.5 text-white" />
                           <span>
                             {isVi ? "Xuất báo cáo (.md)" : "Export (.md)"}
                           </span>
@@ -2150,7 +2154,7 @@ export function CareerGapStudio({
                           >
                             {clampedScore}%
                           </span>
-                          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
                             {isVi ? "Độ khớp" : "Match"}
                           </span>
                         </div>
@@ -2159,30 +2163,51 @@ export function CareerGapStudio({
                       {/* Executive Summary & Readiness Pill */}
                       <div className="flex-1 text-center sm:text-left">
                         <span
-                          className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ring-1 ring-inset ${scoreTheme.badgeBg}`}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ring-1 ring-inset ${scoreTheme.badgeBg}`}
                         >
-                          {isVi ? scoreTheme.labelVi : scoreTheme.labelEn}
+                          {scoreTheme.level === "high" ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          ) : scoreTheme.level === "mid" ? (
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                          ) : (
+                            <XCircle className="h-3.5 w-3.5 shrink-0" />
+                          )}
+                          <span>
+                            {isVi ? scoreTheme.labelVi : scoreTheme.labelEn}
+                          </span>
                         </span>
-                        <p className="mt-3 text-sm leading-relaxed text-slate-700">
+                        <p className="mt-3 text-sm leading-relaxed text-ink-2">
                           {activeAnalysis.summary}
                         </p>
 
                         <div className="mt-4 flex flex-wrap justify-center gap-2 text-xs sm:justify-start">
-                          <span className="rounded-lg bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800">
-                            {activeAnalysis.matchedSkills.length}{" "}
-                            {isVi ? "đáp ứng" : "matched"}
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-success-soft px-2.5 py-1 font-semibold text-success">
+                            <Check className="h-3 w-3" />
+                            <span>
+                              {activeAnalysis.matchedSkills.length}{" "}
+                              {isVi ? "đáp ứng" : "matched"}
+                            </span>
                           </span>
-                          <span className="rounded-lg bg-amber-50 px-2.5 py-1 font-semibold text-amber-800">
-                            {activeAnalysis.weakSkills.length}{" "}
-                            {isVi ? "cần củng cố" : "to deepen"}
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-warning-soft px-2.5 py-1 font-semibold text-warning-ink">
+                            <AlertTriangle className="h-3 w-3" />
+                            <span>
+                              {activeAnalysis.weakSkills.length}{" "}
+                              {isVi ? "cần củng cố" : "to deepen"}
+                            </span>
                           </span>
-                          <span className="rounded-lg bg-rose-50 px-2.5 py-1 font-semibold text-rose-800">
-                            {activeAnalysis.missingSkills.length}{" "}
-                            {isVi ? "còn thiếu" : "missing"}
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-danger-soft px-2.5 py-1 font-semibold text-danger-ink">
+                            <X className="h-3 w-3" />
+                            <span>
+                              {activeAnalysis.missingSkills.length}{" "}
+                              {isVi ? "còn thiếu" : "missing"}
+                            </span>
                           </span>
-                          <span className="rounded-lg bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-800">
-                            ~{totalRoadmapHours}h{" "}
-                            {isVi ? "lộ trình" : "roadmap"}
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1 font-semibold text-brand-700">
+                            <Clock className="h-3 w-3" />
+                            <span>
+                              ~{totalRoadmapHours}h{" "}
+                              {isVi ? "lộ trình" : "roadmap"}
+                            </span>
                           </span>
                         </div>
                       </div>
@@ -2193,13 +2218,13 @@ export function CareerGapStudio({
                 {/* 2. Skill Gap Matrix */}
                 <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {/* Matched Skills */}
-                  <div className="rounded-2xl border border-emerald-200/80 bg-white p-5 shadow-2xs">
+                  <div className="rounded-2xl border border-success/25 bg-card p-5 shadow-2xs">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      <h3 className="inline-flex items-center gap-2 text-sm font-bold text-ink">
+                        <CheckCircle2 className="h-4 w-4 text-success" />
                         <span>{t.careerGap.matchedSkills}</span>
                       </h3>
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
+                      <span className="rounded-full bg-success-soft px-2 py-0.5 text-xs font-bold text-success">
                         {activeAnalysis.matchedSkills.length}
                       </span>
                     </div>
@@ -2208,14 +2233,14 @@ export function CareerGapStudio({
                         activeAnalysis.matchedSkills.map((skill) => (
                           <span
                             key={`matched-${skill}`}
-                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-600/20"
+                            className="inline-flex items-center gap-1 rounded-lg bg-success-soft px-2.5 py-1 text-xs font-semibold text-success ring-1 ring-inset ring-success/20"
                           >
-                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                            <Check className="h-3.5 w-3.5 text-success" />
                             <span>{skill}</span>
                           </span>
                         ))
                       ) : (
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-muted">
                           {isVi
                             ? "Chưa có kỹ năng cốt lõi nào trùng khớp hoàn toàn."
                             : "No core required skills matched yet."}
@@ -2225,17 +2250,17 @@ export function CareerGapStudio({
                   </div>
 
                   {/* Weak / Needs Depth Skills */}
-                  <div className="rounded-2xl border border-amber-200/80 bg-white p-5 shadow-2xs">
+                  <div className="rounded-2xl border border-warning/30 bg-card p-5 shadow-2xs">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
-                        <AlertTriangle className="h-4 w-4 text-amber-500" />
+                      <h3 className="inline-flex items-center gap-2 text-sm font-bold text-ink">
+                        <AlertTriangle className="h-4 w-4 text-warning" />
                         <span>
                           {isVi
                             ? "Kỹ năng Cơ bản / Cần Chiều sâu"
                             : "Weak / Needs Depth Skills"}
                         </span>
                       </h3>
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
+                      <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-bold text-warning-ink">
                         {activeAnalysis.weakSkills.length}
                       </span>
                     </div>
@@ -2244,14 +2269,14 @@ export function CareerGapStudio({
                         activeAnalysis.weakSkills.map((skill) => (
                           <span
                             key={`weak-${skill}`}
-                            className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-500/30"
+                            className="inline-flex items-center gap-1 rounded-lg bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning-ink ring-1 ring-inset ring-warning/30"
                           >
-                            <AlertTriangle className="h-3 w-3 text-amber-600" />
+                            <AlertTriangle className="h-3 w-3 text-warning-ink" />
                             <span>{skill}</span>
                           </span>
                         ))
                       ) : (
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-muted">
                           {isVi
                             ? "Không phát hiện kỹ năng ở mức sơ cấp cần cảnh báo."
                             : "No shallow/introductory qualifiers flagged."}
@@ -2261,17 +2286,17 @@ export function CareerGapStudio({
                   </div>
 
                   {/* Missing Skills — Critical Gaps */}
-                  <div className="rounded-2xl border border-rose-200/80 bg-white p-5 shadow-2xs">
+                  <div className="rounded-2xl border border-danger/25 bg-card p-5 shadow-2xs">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
-                        <XCircle className="h-4 w-4 text-rose-600" />
+                      <h3 className="inline-flex items-center gap-2 text-sm font-bold text-ink">
+                        <XCircle className="h-4 w-4 text-danger" />
                         <span>
                           {isVi
                             ? "Kỹ năng Còn thiếu — Ưu tiên Bổ sung"
                             : "Missing Skills — Critical Gaps"}
                         </span>
                       </h3>
-                      <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800">
+                      <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-bold text-danger-ink">
                         {activeAnalysis.missingSkills.length}
                       </span>
                     </div>
@@ -2280,13 +2305,14 @@ export function CareerGapStudio({
                         activeAnalysis.missingSkills.map((skill) => (
                           <span
                             key={`missing-${skill}`}
-                            className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-800 ring-1 ring-inset ring-rose-600/20"
+                            className="inline-flex items-center gap-1 rounded-lg bg-danger-soft px-2.5 py-1 text-xs font-semibold text-danger-ink ring-1 ring-inset ring-danger/20"
                           >
+                            <X className="h-3 w-3 text-danger-ink" />
                             <span>{skill}</span>
                           </span>
                         ))
                       ) : (
-                        <p className="text-xs font-medium text-emerald-700">
+                        <p className="text-xs font-medium text-success">
                           {isVi
                             ? "Tuyệt vời! Bạn không thiếu kỹ năng bắt buộc nào."
                             : "Awesome! Zero critical skill gaps detected."}
@@ -2296,15 +2322,15 @@ export function CareerGapStudio({
                   </div>
 
                   {/* Extracted from CV */}
-                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                  <div className="rounded-2xl border border-line bg-card p-5 shadow-2xs">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
-                        <Sparkles className="h-4 w-4 text-indigo-600" />
+                      <h3 className="inline-flex items-center gap-2 text-sm font-bold text-ink">
+                        <Sparkles className="h-4 w-4 text-brand-700" />
                         <span>
                           {isVi ? "Trích xuất từ CV" : "Extracted from CV"}
                         </span>
                       </h3>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
+                      <span className="rounded-full bg-chip px-2 py-0.5 text-xs font-bold text-ink-2">
                         {activeAnalysis.extractedCvSkills.length}
                       </span>
                     </div>
@@ -2313,13 +2339,13 @@ export function CareerGapStudio({
                         activeAnalysis.extractedCvSkills.map((skill) => (
                           <span
                             key={`cv-${skill}`}
-                            className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-indigo-950 ring-1 ring-inset ring-indigo-500/15"
+                            className="rounded-lg bg-chip px-2.5 py-1 text-xs font-medium text-ink-2 ring-1 ring-inset ring-line"
                           >
                             {skill}
                           </span>
                         ))
                       ) : (
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-muted">
                           {isVi
                             ? "Phân tích dựa trên danh sách kỹ năng bạn đã chọn."
                             : "Analyzed from your manually toggled skill pills."}
@@ -2332,10 +2358,10 @@ export function CareerGapStudio({
                 {/* 2.5 Skill Evidence & Rubric Breakdown */}
                 {activeAnalysis.skillAssessments &&
                   activeAnalysis.skillAssessments.length > 0 && (
-                    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+                    <section className="rounded-2xl border border-line bg-card p-6 shadow-2xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="inline-flex items-center gap-2 text-base font-bold text-slate-900">
-                          <Quote className="h-4 w-4 text-indigo-600" />
+                        <h3 className="inline-flex items-center gap-2 text-base font-bold text-ink">
+                          <Quote className="h-4 w-4 text-brand-700" />
                           <span>
                             {isVi
                               ? "Chi tiết Đánh giá & Bằng chứng CV"
@@ -2345,12 +2371,12 @@ export function CareerGapStudio({
                         <div className="flex items-center gap-2">
                           {typeof activeAnalysis.totalGapHours === "number" &&
                             activeAnalysis.totalGapHours > 0 && (
-                              <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                              <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
                                 +{activeAnalysis.totalGapHours}h{" "}
                                 {isVi ? "bù đắp" : "gap"}
                               </span>
                             )}
-                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">
+                          <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-bold text-ink-2">
                             {activeAnalysis.skillAssessments.length}
                           </span>
                         </div>
@@ -2360,26 +2386,26 @@ export function CareerGapStudio({
                         {activeAnalysis.skillAssessments.map((item) => {
                           const levelBadgeClass =
                             item.candidateLevel >= item.requiredLevel
-                              ? "bg-emerald-50 text-emerald-800 ring-emerald-600/20"
+                              ? "bg-success-soft text-success ring-success/20"
                               : item.candidateLevel > 0
-                                ? "bg-amber-50 text-amber-800 ring-amber-500/30"
-                                : "bg-rose-50 text-rose-800 ring-rose-600/20";
+                                ? "bg-warning-soft text-warning-ink ring-warning/30"
+                                : "bg-danger-soft text-danger-ink ring-danger/20";
 
                           return (
                             <div
                               key={`assessment-${item.skill}`}
-                              className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5"
+                              className="rounded-xl border border-line bg-surface p-3.5"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-sm font-bold text-slate-900">
+                                  <span className="text-sm font-bold text-ink">
                                     {item.skill}
                                   </span>
                                   <span
                                     className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                                       item.category === "nice_to_have"
-                                        ? "bg-indigo-50 text-indigo-700"
-                                        : "bg-slate-200/70 text-slate-700"
+                                        ? "bg-brand-50 text-brand-700"
+                                        : "bg-chip text-ink-2"
                                     }`}
                                   >
                                     {item.category === "nice_to_have"
@@ -2390,19 +2416,28 @@ export function CareerGapStudio({
 
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span
-                                    className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-bold ring-1 ring-inset ${levelBadgeClass}`}
+                                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-bold ring-1 ring-inset ${levelBadgeClass}`}
                                   >
-                                    {item.candidateLevel}/{item.requiredLevel}
+                                    {item.candidateLevel >= item.requiredLevel ? (
+                                      <Check className="h-3 w-3" />
+                                    ) : item.candidateLevel > 0 ? (
+                                      <AlertTriangle className="h-3 w-3" />
+                                    ) : (
+                                      <X className="h-3 w-3" />
+                                    )}
+                                    <span>
+                                      {item.candidateLevel}/{item.requiredLevel}
+                                    </span>
                                   </span>
                                   {item.estimatedGapHours > 0 && (
-                                    <span className="inline-flex items-center rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
+                                    <span className="inline-flex items-center rounded-lg bg-chip px-2 py-0.5 text-xs font-semibold text-ink-2 ring-1 ring-inset ring-line">
                                       +{item.estimatedGapHours}h
                                     </span>
                                   )}
                                 </div>
                               </div>
 
-                              <p className="mt-2 text-xs italic leading-relaxed text-slate-600">
+                              <p className="mt-2 text-xs italic leading-relaxed text-body">
                                 {item.evidenceQuote
                                   ? `“${item.evidenceQuote}”`
                                   : isVi
@@ -2417,13 +2452,13 @@ export function CareerGapStudio({
                   )}
 
                 {/* 3. Personalized Learning Roadmap Timeline */}
-                <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+                <section className="rounded-2xl border border-line bg-card p-6 shadow-2xs">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-lg font-bold text-slate-900">
+                      <h2 className="text-lg font-bold text-ink">
                         {t.careerGap.roadmapTitle}
                       </h2>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="mt-0.5 text-xs text-muted">
                         {isVi
                           ? `${activeAnalysis.roadmap.length} giai đoạn thực chiến • Tổng thời lượng ước tính ${totalRoadmapHours} giờ`
                           : `${activeAnalysis.roadmap.length} structured phases • ~${totalRoadmapHours}h estimated study time`}
@@ -2431,15 +2466,15 @@ export function CareerGapStudio({
                     </div>
 
                     {roadmapProgress.total > 0 && (
-                      <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5">
-                        <span className="text-xs font-bold text-emerald-800">
+                      <div className="flex items-center gap-2.5 rounded-xl border border-success/20 bg-success-soft px-3 py-1.5">
+                        <span className="text-xs font-bold text-success">
                           {roadmapProgress.completed}/{roadmapProgress.total}{" "}
                           {isVi ? "hoàn thành" : "done"} ({roadmapProgress.percent}
                           %)
                         </span>
-                        <div className="h-2 w-16 overflow-hidden rounded-full bg-emerald-200/80">
+                        <div className="h-2 w-16 overflow-hidden rounded-full bg-line">
                           <div
-                            className="h-full rounded-full bg-emerald-600 transition-all duration-300"
+                            className="h-full rounded-full bg-success transition-all duration-300"
                             style={{ width: `${roadmapProgress.percent}%` }}
                           />
                         </div>
@@ -2447,16 +2482,16 @@ export function CareerGapStudio({
                     )}
                   </div>
 
-                  <ol className="relative mt-6 ml-3 space-y-6 border-l-2 border-indigo-100">
+                  <ol className="relative mt-6 ml-3 space-y-6 border-l-2 border-brand-200">
                     {activeAnalysis.roadmap.map((milestone, idx) => (
                       <li key={`${milestone.phase}-${idx}`} className="pl-6">
-                        <span className="absolute -left-[13px] flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white ring-4 ring-white">
+                        <span className="absolute -left-[13px] flex h-6 w-6 items-center justify-center rounded-full bg-brand-700 text-xs font-bold text-white ring-4 ring-card">
                           {idx + 1}
                         </span>
 
-                        <div className="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-5 transition-colors hover:border-indigo-200 hover:bg-white">
+                        <div className="rounded-2xl border border-line bg-surface p-5 transition-colors hover:border-brand-700/40 hover:bg-card">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="rounded-md bg-indigo-600/10 px-2.5 py-1 text-xs font-bold text-indigo-700">
+                            <span className="rounded-md bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">
                               {milestone.phase}
                             </span>
 
@@ -2468,14 +2503,14 @@ export function CareerGapStudio({
                               >
                                 {milestone.priority}
                               </span>
-                              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
-                                <Clock className="h-3 w-3 text-indigo-500" />
+                              <span className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-ink-2 ring-1 ring-inset ring-line">
+                                <Clock className="h-3 w-3 text-brand-700" />
                                 {milestone.estimatedHours}h
                               </span>
                             </div>
                           </div>
 
-                          <h3 className="mt-3 text-base font-bold text-slate-900">
+                          <h3 className="mt-3 text-base font-bold text-ink">
                             {milestone.title}
                           </h3>
 
@@ -2485,7 +2520,7 @@ export function CareerGapStudio({
                               {milestone.skillsCovered.map((skill) => (
                                 <span
                                   key={`${idx}-skill-${skill}`}
-                                  className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-inset ring-slate-200"
+                                  className="rounded-md bg-card px-2 py-0.5 text-[11px] font-semibold text-ink-2 ring-1 ring-inset ring-line"
                                 >
                                   {skill}
                                 </span>
@@ -2505,13 +2540,13 @@ export function CareerGapStudio({
                                   <button
                                     type="button"
                                     onClick={() => toggleActionItem(actionKey)}
-                                    className="flex w-full items-start gap-2.5 text-left text-xs leading-relaxed text-slate-700 transition-colors hover:text-slate-950 sm:text-sm"
+                                    className="flex w-full items-start gap-2.5 text-left text-xs leading-relaxed text-ink-2 transition-colors hover:text-ink sm:text-sm"
                                   >
                                     <span
                                       className={`mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border transition-colors ${
                                         checked
-                                          ? "border-emerald-600 bg-emerald-600 text-white"
-                                          : "border-slate-300 bg-white"
+                                          ? "border-success bg-success text-white"
+                                          : "border-line-strong bg-card"
                                       }`}
                                     >
                                       {checked && <Check className="h-3 w-3" />}
@@ -2519,7 +2554,7 @@ export function CareerGapStudio({
                                     <span
                                       className={
                                         checked
-                                          ? "text-slate-400 line-through"
+                                          ? "text-muted line-through"
                                           : ""
                                       }
                                     >
@@ -2533,8 +2568,8 @@ export function CareerGapStudio({
 
                           {/* Curated Learning Resources */}
                           {milestone.resources.length > 0 && (
-                            <div className="mt-4 border-t border-slate-200/80 pt-3.5">
-                              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            <div className="mt-4 border-t border-line pt-3.5">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
                                 {isVi
                                   ? "Tài liệu & Học liệu Đề xuất"
                                   : "Recommended Learning Resources"}
@@ -2550,19 +2585,19 @@ export function CareerGapStudio({
                                       href={safeHref}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs transition-all hover:border-indigo-300 hover:shadow-2xs"
+                                      className="group flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5 text-xs transition-all hover:border-brand-700/40 hover:shadow-2xs"
                                     >
                                       <div className="flex min-w-0 items-center gap-2.5">
-                                        <BookOpen className="h-4 w-4 shrink-0 text-indigo-600" />
-                                        <span className="truncate font-semibold text-slate-800 group-hover:text-indigo-600">
+                                        <BookOpen className="h-4 w-4 shrink-0 text-brand-700" />
+                                        <span className="truncate font-semibold text-ink group-hover:text-brand-700">
                                           {res.title}
                                         </span>
                                       </div>
                                       <div className="flex shrink-0 items-center gap-2">
-                                        <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700">
+                                        <span className="rounded-md bg-brand-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">
                                           {res.type}
                                         </span>
-                                        <ExternalLink className="h-3.5 w-3.5 text-slate-400 group-hover:text-indigo-600" />
+                                        <ExternalLink className="h-3.5 w-3.5 text-muted group-hover:text-brand-700" />
                                       </div>
                                     </a>
                                   );
@@ -2578,16 +2613,16 @@ export function CareerGapStudio({
               </>
             ) : (
               /* Initial Workspace Guide State before first analysis */
-              <section className="rounded-2xl border border-dashed border-indigo-200 bg-gradient-to-br from-white via-white to-indigo-50/40 p-8 text-center shadow-2xs sm:p-10">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-md">
-                  <Sparkles className="h-7 w-7 text-emerald-300" />
+              <section className="rounded-2xl border border-dashed border-brand-200 bg-brand-50 p-8 text-center shadow-2xs sm:p-10">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-700 text-white shadow-md">
+                  <Sparkles className="h-7 w-7 text-white" />
                 </div>
-                <h2 className="mt-4 text-xl font-bold text-slate-900">
+                <h2 className="mt-4 text-xl font-bold text-ink">
                   {isVi
                     ? "Sẵn sàng Phân tích Khoảng cách Kỹ năng của Bạn"
                     : "Ready to Benchmark Your Engineering Profile"}
                 </h2>
-                <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-slate-600">
+                <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-body">
                   {isVi
                     ? "Chọn một vị trí IT bên trái, tải lên CV (hoặc dùng CV Mẫu 1 chạm) rồi nhấn Phân tích để nhận điểm độ khớp (%), ma trận lỗ hổng kỹ năng và lộ trình học tập chi tiết."
                     : "Select a target IT job on the left, upload your CV (or click Load Sample Developer CV), and run the analyzer to unlock your 0–100% Match Score, Skill Gap Matrix, and step-by-step Learning Roadmap."}
@@ -2597,9 +2632,9 @@ export function CareerGapStudio({
                   <button
                     type="button"
                     onClick={handleLoadSampleCv}
-                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-indigo-500 sm:text-sm"
+                    className="inline-flex items-center gap-2 rounded-xl bg-brand-700 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-brand-800 sm:text-sm"
                   >
-                    <Wand2 className="h-4 w-4 text-emerald-300" />
+                    <Wand2 className="h-4 w-4 text-white" />
                     <span>
                       {isVi
                         ? "Điền nhanh CV Mẫu Developer"
@@ -2609,34 +2644,34 @@ export function CareerGapStudio({
                 </div>
 
                 <div className="mt-8 grid grid-cols-1 gap-3 text-left sm:grid-cols-3">
-                  <div className="rounded-xl border border-slate-200/80 bg-white p-4">
-                    <p className="text-xs font-bold text-indigo-600">01</p>
-                    <p className="mt-1 text-xs font-bold text-slate-900">
+                  <div className="rounded-xl border border-line bg-card p-4">
+                    <p className="text-xs font-bold text-brand-700">01</p>
+                    <p className="mt-1 text-xs font-bold text-ink">
                       {isVi ? "Chấm điểm Độ khớp CV" : "0–100% Match Ring"}
                     </p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                    <p className="mt-1 text-[11px] leading-relaxed text-muted">
                       {isVi
                         ? "Đo lường chính xác mức độ đáp ứng yêu cầu công việc thực tế."
                         : "Color-coded readiness score benchmarked against real JD stacks."}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-slate-200/80 bg-white p-4">
-                    <p className="text-xs font-bold text-emerald-600">02</p>
-                    <p className="mt-1 text-xs font-bold text-slate-900">
+                  <div className="rounded-xl border border-line bg-card p-4">
+                    <p className="text-xs font-bold text-success">02</p>
+                    <p className="mt-1 text-xs font-bold text-ink">
                       {isVi ? "Ma trận Kỹ năng 4 chiều" : "4-Way Skill Matrix"}
                     </p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                    <p className="mt-1 text-[11px] leading-relaxed text-muted">
                       {isVi
                         ? "Tách biệt rõ kỹ năng vững, kỹ năng còn mỏng và lỗ hổng cốt lõi."
                         : "Separates strong matches, shallow skills, and critical missing gaps."}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-slate-200/80 bg-white p-4">
-                    <p className="text-xs font-bold text-amber-600">03</p>
-                    <p className="mt-1 text-xs font-bold text-slate-900">
+                  <div className="rounded-xl border border-line bg-card p-4">
+                    <p className="text-xs font-bold text-accent-700">03</p>
+                    <p className="mt-1 text-xs font-bold text-ink">
                       {isVi ? "Lộ trình Học theo Tuần" : "Actionable Roadmap"}
                     </p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                    <p className="mt-1 text-[11px] leading-relaxed text-muted">
                       {isVi
                         ? "Danh sách đầu việc cụ thể kèm tài liệu chuẩn chính thức."
                         : "Prioritized milestones with estimated hours and official docs."}
@@ -2647,15 +2682,15 @@ export function CareerGapStudio({
             )}
 
             {/* 4. Recent Saved Analyses History */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+            <section className="rounded-2xl border border-line bg-card p-6 shadow-2xs">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <History className="h-4.5 w-4.5 text-indigo-600" />
-                  <h2 className="text-base font-bold text-slate-900">
+                  <History className="h-4.5 w-4.5 text-brand-700" />
+                  <h2 className="text-base font-bold text-ink">
                     {t.careerGap.historyTitle}
                   </h2>
                 </div>
-                <span className="text-xs font-medium text-slate-500">
+                <span className="text-xs font-medium text-muted">
                   {historyLoading
                     ? isVi
                       ? "Đang tải..."
@@ -2665,7 +2700,7 @@ export function CareerGapStudio({
               </div>
 
               {history.length === 0 ? (
-                <p className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-4 text-xs text-slate-500">
+                <p className="mt-4 rounded-xl border border-line bg-surface p-4 text-xs text-muted">
                   {isVi
                     ? "Chưa có lịch sử phân tích nào được lưu. Kết quả phân tích của bạn sẽ tự động xuất hiện tại đây."
                     : "No saved analyses yet. Run an analysis on the left and it will automatically appear here for instant review."}
@@ -2681,8 +2716,8 @@ export function CareerGapStudio({
                         key={item.id}
                         className={`flex items-center gap-2 rounded-xl border p-2 transition-all ${
                           isSelected
-                            ? "border-indigo-500 bg-indigo-50/50 ring-1 ring-indigo-500/30"
-                            : "border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50/70"
+                            ? "border-brand-700 bg-brand-50 ring-1 ring-brand-700/30"
+                            : "border-line bg-card hover:border-brand-700/40 hover:bg-surface"
                         }`}
                       >
                         <button
@@ -2692,16 +2727,16 @@ export function CareerGapStudio({
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <p className="truncate text-sm font-bold text-slate-900">
+                              <p className="truncate text-sm font-bold text-ink">
                                 {item.targetRole}
                               </p>
                               {item.job?.company?.name && (
-                                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                                <span className="rounded-md bg-chip px-2 py-0.5 text-[11px] font-semibold text-ink-2">
                                   {item.job.company.name}
                                 </span>
                               )}
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                               <span>
                                 {formatDisplayDate(item.createdAt, locale)}
                               </span>
@@ -2713,7 +2748,7 @@ export function CareerGapStudio({
                                 {isVi ? "thiếu" : "missing"}
                               </span>
                               <span>•</span>
-                              <span className="font-medium text-indigo-600">
+                              <span className="font-medium text-brand-700">
                                 {getProviderLabel(item.provider)}
                               </span>
                             </div>
@@ -2737,7 +2772,7 @@ export function CareerGapStudio({
                               ? `Xóa phân tích ${item.targetRole}`
                               : `Delete analysis ${item.targetRole}`
                           }
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger-soft hover:text-danger-ink disabled:opacity-50"
                         >
                           {isDeleting ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
