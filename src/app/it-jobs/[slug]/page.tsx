@@ -78,7 +78,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
   return (
     <div className="min-h-screen bg-slate-50 pb-16">
       {/* Dark Slate + Indigo Header */}
-      <section className="border-b border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 py-10 text-white">
+      <section className="border-b border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-brand-950 py-10 text-white">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-400">
             <Link
@@ -116,7 +116,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
                       HOT
                     </span>
                   )}
-                  <span className="rounded-full bg-indigo-500/20 px-2.5 py-0.5 text-xs font-semibold text-indigo-200 ring-1 ring-inset ring-indigo-400/30">
+                  <span className="rounded-full bg-brand-500/20 px-2.5 py-0.5 text-xs font-semibold text-brand-200 ring-1 ring-inset ring-brand-400/30">
                     {job.level}
                   </span>
                 </div>
@@ -145,7 +145,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
                     )}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="h-4 w-4 text-indigo-400" />
+                    <MapPin className="h-4 w-4 text-brand-400" />
                     {job.city}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
@@ -183,7 +183,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
         {/* Left Column (8 cols) */}
         <div className="space-y-6 lg:col-span-8">
           {/* Prominent AI Career Gap Hero CTA Card */}
-          <div className="relative overflow-hidden rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-600 via-indigo-700 to-emerald-700 p-6 text-white shadow-md">
+          <div className="relative overflow-hidden rounded-2xl border border-brand-200 bg-gradient-to-r from-brand-700 via-brand-800 to-emerald-700 p-6 text-white shadow-md">
             <div className="relative z-10 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
               <div className="max-w-xl">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-200 backdrop-blur-xs">
@@ -197,7 +197,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
                     ? "Phân tích Khoảng cách Kỹ năng của bạn cho vị trí này"
                     : "Analyze My Career Gap for This Role"}
                 </h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-indigo-100 sm:text-sm">
+                <p className="mt-1.5 text-xs leading-relaxed text-brand-100 sm:text-sm">
                   {isVi
                     ? `AI sẽ chấm điểm mức độ khớp CV (%) so với bộ kỹ năng yêu cầu (${skills.join(", ")}), chỉ rõ kỹ năng còn thiếu và tạo lộ trình học tập cá nhân hóa cho riêng bạn.`
                     : `CareerGap AI will score your CV match % against this role's exact required stack (${skills.join(", ")}) and generate a step-by-step learning roadmap to close every gap.`}
@@ -206,9 +206,9 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
 
               <Link
                 href={`/career-gap?job=${encodeURIComponent(job.slug)}`}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-indigo-900 shadow-sm transition-transform hover:scale-[1.02] hover:bg-emerald-50"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-brand-900 shadow-sm transition-transform hover:scale-[1.02] hover:bg-emerald-50"
               >
-                <Sparkles className="h-4 w-4 text-indigo-600" />
+                <Sparkles className="h-4 w-4 text-brand-700" />
                 <span>
                   {isVi ? "Bắt đầu Phân tích ngay" : "Start AI Gap Check"}
                 </span>
@@ -237,7 +237,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
                     query: skill,
                     searchBySkill: true,
                   })}
-                  className="inline-flex items-center rounded-xl border border-indigo-200 bg-indigo-50/60 px-3.5 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:border-indigo-400 hover:bg-indigo-100"
+                  className="inline-flex items-center rounded-xl border border-brand-200 bg-brand-50/60 px-3.5 py-1.5 text-xs font-semibold text-brand-700 transition-colors hover:border-brand-400 hover:bg-brand-100"
                 >
                   {skill}
                 </Link>
@@ -271,7 +271,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
                   key={`${job.id}-req-${idx}`}
                   className="flex items-start gap-3 text-sm leading-relaxed text-slate-700"
                 >
-                  <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-indigo-600" />
+                  <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-brand-600" />
                   <span>{item}</span>
                 </li>
               ))}
@@ -317,7 +317,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
                 <div className="min-w-0">
                   <Link
                     href={`/companies#${job.company.slug}`}
-                    className="block truncate text-base font-bold text-slate-900 hover:text-indigo-600"
+                    className="block truncate text-base font-bold text-slate-900 hover:text-brand-600"
                   >
                     {job.company.name}
                   </Link>
@@ -399,7 +399,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
                       query: skill,
                       searchBySkill: true,
                     })}
-                    className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                    className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-brand-50 hover:text-brand-700"
                   >
                     {skill}
                   </Link>
@@ -421,7 +421,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
 
                 <Link
                   href={`/companies#${job.company.slug}`}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-indigo-300 hover:text-indigo-700"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-brand-300 hover:text-brand-700"
                 >
                   <span>{t.sections.viewCompany}</span>
                 </Link>
@@ -440,7 +440,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
               </p>
               <Link
                 href={`/career-gap?job=${encodeURIComponent(job.slug)}`}
-                className="mt-3.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-indigo-500"
+                className="mt-3.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-brand-600"
               >
                 <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
                 <span>{t.sections.analyzeGapCta}</span>
