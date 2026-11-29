@@ -43,6 +43,15 @@ import {
   normalizeCareerLevel,
   type CareerLevel,
 } from "@/lib/rubric";
+import type { ParsedCvProfile } from "@/lib/cv-parser";
+import {
+  COMPANY_TYPE_OPTIONS,
+  DEFAULT_ROADMAP_CONTEXT,
+  HOURS_PER_WEEK_OPTIONS,
+  TARGET_WEEKS_OPTIONS,
+  getRoadmapBudgetHours,
+  type RoadmapContext,
+} from "@/lib/roadmap-context";
 
 export { mergePendingCustomSkills };
 
@@ -68,6 +77,7 @@ export interface StudioAnalysisRecord
   id: string;
   targetRole: string;
   targetLevel?: string | null;
+  roadmapContext?: RoadmapContext | null;
   currentSkills: string[];
   completedActions?: string[];
   cvText?: string;
@@ -341,6 +351,12 @@ export function CareerGapStudio({
   const [cvText, setCvText] = useState<string>("");
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+  const [parsedCv, setParsedCv] = useState<ParsedCvProfile | null>(null);
+  const [isParsingCv, setIsParsingCv] = useState<boolean>(false);
+  const [cvParseError, setCvParseError] = useState<string | null>(null);
+  const [roadmapContext, setRoadmapContext] = useState<RoadmapContext>(
+    DEFAULT_ROADMAP_CONTEXT,
+  );
 
   const [currentSkills, setCurrentSkills] = useState<string[]>([]);
   const [customSkillInput, setCustomSkillInput] = useState<string>("");
@@ -639,6 +655,69 @@ export function CareerGapStudio({
     }
   };
 
+  const handleParseCv = async () => {
+    if (isParsingCv) return;
+
+    const trimmedCv = cvText.trim();
+    if (trimmedCv.length < 30) {
+      setCvParseError(
+        isVi
+          ? "Vui lòng nhập nội dung CV (tối thiểu 30 ký tự)."
+          : "Please enter CV content (at least 30 characters).",
+      );
+      return;
+    }
+
+    setCvParseError(null);
+    setIsParsingCv(true);
+
+    try {
+      const response = await fetch("/api/career-gap/parse-cv", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          cvText: trimmedCv,
+          locale,
+        }),
+      });
+
+      const data = (await response.json()) as {
+        parsed?: ParsedCvProfile;
+        error?: string;
+      };
+
+      if (!response.ok || !data.parsed) {
+        setCvParseError(
+          data.error ??
+            (isVi
+              ? "Không thể chuẩn hóa CV. Vui lòng thử lại."
+              : "Could not structure the CV. Please try again."),
+        );
+        return;
+      }
+
+      setParsedCv(data.parsed);
+    } catch {
+      setCvParseError(
+        isVi
+          ? "Lỗi kết nối khi chuẩn hóa CV. Vui lòng thử lại."
+          : "Network error while structuring CV. Please try again.",
+      );
+    } finally {
+      setIsParsingCv(false);
+    }
+  };
+
+  const handleApplyParsedCvSkills = () => {
+    if (!parsedCv || parsedCv.skills.length === 0) return;
+    setErrorMessage(null);
+    setCurrentSkills((prev) =>
+      mergePendingCustomSkills(prev, parsedCv.skills.join(", ")),
+    );
+  };
+
   const handleAddMustHaveSkill = () => {
     const trimmed = newMustHaveInput.trim();
     if (!trimmed) return;
@@ -693,6 +772,8 @@ export function CareerGapStudio({
             targetLevel: normalizeCareerLevel(selectedJob.level),
             cvText,
             currentSkills: effectiveSkills,
+            roadmapContext,
+            ...(parsedCv ? { parsedCv } : {}),
             locale,
           }
         : {
@@ -704,6 +785,8 @@ export function CareerGapStudio({
             minYearsExperience,
             cvText,
             currentSkills: effectiveSkills,
+            roadmapContext,
+            ...(parsedCv ? { parsedCv } : {}),
             locale,
           };
 
@@ -1468,6 +1551,8 @@ export function CareerGapStudio({
                         setCvText("");
                         setUploadedFileName(null);
                         setUploadNotice(null);
+                        setParsedCv(null);
+                        setCvParseError(null);
                       }}
                       className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-rose-600"
                     >
@@ -1488,6 +1573,196 @@ export function CareerGapStudio({
                   placeholder={t.careerGap.pasteCvPlaceholder}
                   className="w-full rounded-xl border border-slate-300 bg-white p-3.5 text-xs leading-relaxed text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none sm:text-sm"
                 />
+
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={handleParseCv}
+                    disabled={isParsingCv || cvText.trim().length < 30}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isParsingCv ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {isParsingCv
+                        ? isVi
+                          ? "Đang chuẩn hóa CV..."
+                          : "Structuring CV..."
+                        : isVi
+                          ? "Chuẩn hóa & Xem trước CV"
+                          : "Structure & Preview CV"}
+                    </span>
+                  </button>
+
+                  {parsedCv && (
+                    <span className="text-[11px] font-medium text-emerald-700">
+                      {isVi
+                        ? "Đã chuẩn hóa CV — bạn có thể chỉnh sửa trước khi phân tích."
+                        : "CV structured — you can adjust before analyzing."}
+                    </span>
+                  )}
+                </div>
+
+                {cvParseError && (
+                  <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-600/15">
+                    {cvParseError}
+                  </p>
+                )}
+
+                {parsedCv && (
+                  <div className="mt-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900">
+                          {isVi ? "Xem trước CV đã chuẩn hóa" : "Structured CV Preview"}
+                          {parsedCv.candidateName ? ` · ${parsedCv.candidateName}` : ""}
+                        </p>
+                        {parsedCv.summary && (
+                          <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">
+                            {parsedCv.summary}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setParsedCv(null)}
+                        aria-label={isVi ? "Đóng xem trước CV" : "Dismiss CV preview"}
+                        className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-slate-700"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    {/* Editable Total Years Experience */}
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <label
+                        htmlFor="parsed-cv-years"
+                        className="text-xs font-semibold text-slate-700"
+                      >
+                        {isVi ? "Kinh nghiệm:" : "Experience:"}
+                      </label>
+                      <input
+                        id="parsed-cv-years"
+                        type="number"
+                        min={0}
+                        max={40}
+                        step={0.5}
+                        value={parsedCv.totalYearsExperience}
+                        onChange={(e) => {
+                          const val = Number.parseFloat(e.target.value);
+                          const nextYears = Number.isFinite(val)
+                            ? Math.min(40, Math.max(0, val))
+                            : 0;
+                          setParsedCv((prev) =>
+                            prev ? { ...prev, totalYearsExperience: nextYears } : prev,
+                          );
+                        }}
+                        className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                      />
+                      <span className="text-xs text-slate-600">
+                        {isVi ? "năm kinh nghiệm" : "years exp"}
+                      </span>
+                    </div>
+
+                    {/* Extracted Skills + Apply Button */}
+                    {parsedCv.skills.length > 0 && (
+                      <div className="mt-3 border-t border-emerald-200/70 pt-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                            {isVi
+                              ? `Kỹ năng trích xuất (${parsedCv.skills.length})`
+                              : `Extracted Skills (${parsedCv.skills.length})`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleApplyParsedCvSkills}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-2xs transition-colors hover:bg-emerald-700"
+                          >
+                            <Check className="h-3 w-3" />
+                            <span>
+                              {isVi ? "Áp dụng kỹ năng" : "Apply skills"}
+                            </span>
+                          </button>
+                        </div>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {parsedCv.skills.map((skill) => (
+                            <span
+                              key={`parsed-skill-${skill}`}
+                              className="inline-flex items-center rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700"
+                            >
+                              {skill}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Experiences List */}
+                    {parsedCv.experiences.length > 0 && (
+                      <div className="mt-3 border-t border-emerald-200/70 pt-3">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                          {isVi ? "Kinh nghiệm làm việc" : "Experiences"}
+                        </p>
+                        <ul className="mt-1.5 space-y-1.5">
+                          {parsedCv.experiences.map((exp, idx) => (
+                            <li
+                              key={`parsed-exp-${idx}`}
+                              className="rounded-lg bg-white/80 px-2.5 py-1.5 text-xs text-slate-700 ring-1 ring-slate-200/80"
+                            >
+                              <div className="flex flex-wrap items-baseline justify-between gap-1">
+                                <span className="font-semibold text-slate-900">
+                                  {exp.role || (isVi ? "Vị trí" : "Role")}
+                                  {exp.company ? ` · ${exp.company}` : ""}
+                                </span>
+                                {exp.period && (
+                                  <span className="text-[11px] text-slate-500">
+                                    {exp.period}
+                                  </span>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* Projects List */}
+                    {parsedCv.projects.length > 0 && (
+                      <div className="mt-3 border-t border-emerald-200/70 pt-3">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                          {isVi ? "Dự án nổi bật" : "Projects"}
+                        </p>
+                        <ul className="mt-1.5 space-y-1.5">
+                          {parsedCv.projects.map((proj, idx) => (
+                            <li
+                              key={`parsed-proj-${idx}`}
+                              className="rounded-lg bg-white/80 px-2.5 py-1.5 text-xs text-slate-700 ring-1 ring-slate-200/80"
+                            >
+                              <p className="font-semibold text-slate-900">
+                                {proj.name}
+                              </p>
+                              {proj.techStack.length > 0 && (
+                                <div className="mt-1 flex flex-wrap gap-1">
+                                  {proj.techStack.map((tech) => (
+                                    <span
+                                      key={`proj-${idx}-tech-${tech}`}
+                                      className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                                    >
+                                      {tech}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </section>
 
@@ -1589,7 +1864,135 @@ export function CareerGapStudio({
               </div>
             </section>
 
-            {/* 4. Validation Error Alert & Submit CTA */}
+            {/* 4. Roadmap Context Card */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-600/15">
+                    <Clock className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">
+                      {isVi ? "Ngữ cảnh Lộ trình Học" : "Roadmap Context"}
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      {isVi
+                        ? "Điều chỉnh thời lượng và mục tiêu công ty để tối ưu lộ trình"
+                        : "Tune weekly hours, timeline, and target company style"}
+                    </p>
+                  </div>
+                </div>
+
+                <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
+                  {(() => {
+                    const budget = getRoadmapBudgetHours(roadmapContext);
+                    return isVi
+                      ? `Ngân sách: ${budget}h trong ${roadmapContext.targetWeeks} tuần`
+                      : `Budget: ${budget}h over ${roadmapContext.targetWeeks} weeks`;
+                  })()}
+                </span>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                {/* Hours / week */}
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-slate-700">
+                    {isVi ? "Thời gian học mỗi tuần" : "Hours/week"}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {HOURS_PER_WEEK_OPTIONS.map((hours) => {
+                      const active = roadmapContext.hoursPerWeek === hours;
+                      return (
+                        <button
+                          key={`hours-${hours}`}
+                          type="button"
+                          onClick={() =>
+                            setRoadmapContext((prev) => ({
+                              ...prev,
+                              hoursPerWeek: hours,
+                            }))
+                          }
+                          aria-pressed={active}
+                          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
+                            active
+                              ? "bg-indigo-600 text-white shadow-2xs ring-1 ring-indigo-600"
+                              : "bg-slate-100 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900"
+                          }`}
+                        >
+                          {hours}h
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Target timeline */}
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-slate-700">
+                    {isVi ? "Mốc phỏng vấn" : "Target timeline"}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {TARGET_WEEKS_OPTIONS.map((weeks) => {
+                      const active = roadmapContext.targetWeeks === weeks;
+                      return (
+                        <button
+                          key={`weeks-${weeks}`}
+                          type="button"
+                          onClick={() =>
+                            setRoadmapContext((prev) => ({
+                              ...prev,
+                              targetWeeks: weeks,
+                            }))
+                          }
+                          aria-pressed={active}
+                          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
+                            active
+                              ? "bg-indigo-600 text-white shadow-2xs ring-1 ring-indigo-600"
+                              : "bg-slate-100 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900"
+                          }`}
+                        >
+                          {isVi ? `${weeks} tuần` : `${weeks}w`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Company type */}
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-slate-700">
+                    {isVi ? "Loại hình công ty" : "Company type"}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {COMPANY_TYPE_OPTIONS.map((companyType) => {
+                      const active = roadmapContext.companyType === companyType;
+                      return (
+                        <button
+                          key={`company-${companyType}`}
+                          type="button"
+                          onClick={() =>
+                            setRoadmapContext((prev) => ({
+                              ...prev,
+                              companyType,
+                            }))
+                          }
+                          aria-pressed={active}
+                          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
+                            active
+                              ? "bg-indigo-600 text-white shadow-2xs ring-1 ring-indigo-600"
+                              : "bg-slate-100 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900"
+                          }`}
+                        >
+                          {companyType}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* 5. Validation Error Alert & Submit CTA */}
             {errorMessage && (
               <div
                 role="alert"
@@ -1679,6 +2082,15 @@ export function CareerGapStudio({
                           {activeAnalysis.targetLevel && (
                             <span className="inline-flex shrink-0 items-center rounded-full border border-indigo-400/35 bg-indigo-500/20 px-2.5 py-0.5 text-xs font-bold text-indigo-200">
                               {activeAnalysis.targetLevel}
+                            </span>
+                          )}
+                          {activeAnalysis.roadmapContext && (
+                            <span className="inline-flex shrink-0 items-center rounded-full border border-amber-400/35 bg-amber-500/20 px-2.5 py-0.5 text-xs font-semibold text-amber-200">
+                              {activeAnalysis.roadmapContext.hoursPerWeek}h/
+                              {isVi ? "tuần" : "wk"} ·{" "}
+                              {activeAnalysis.roadmapContext.targetWeeks}
+                              {isVi ? "t" : "w"} ·{" "}
+                              {activeAnalysis.roadmapContext.companyType}
                             </span>
                           )}
                         </div>
