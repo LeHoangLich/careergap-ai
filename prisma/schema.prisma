@@ -93,9 +93,10 @@ model CareerGapAnalysis {
   job           Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
   targetRole    String
   targetLevel   String?
-  cvText        String   @default("")
-  jdText        String   @default("")
-  currentSkills String   @default("[]") // JSON string array
+  cvText         String   @default("")
+  jdText         String   @default("")
+  roadmapContext String   @default("") // JSON string of RoadmapContext
+  currentSkills  String   @default("[]") // JSON string array
   matchScore    Int
   matchedSkills String   @default("[]") // JSON string array
   missingSkills String   @default("[]") // JSON string array
