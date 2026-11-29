@@ -1600,8 +1600,8 @@ export function CareerGapStudio({
                   {parsedCv && (
                     <span className="text-[11px] font-medium text-emerald-700">
                       {isVi
-                        ? "Đã chuẩn hóa CV — bạn có thể chỉnh sửa trước khi phân tích."
-                        : "CV structured — you can adjust before analyzing."}
+                        ? "Đã chuẩn hóa CV — xem trước dữ liệu AI sẽ phân tích từ CV của bạn."
+                        : "CV structured — preview of what AI will analyze from your CV."}
                     </span>
                   )}
                 </div>
@@ -1636,32 +1636,14 @@ export function CareerGapStudio({
                       </button>
                     </div>
 
-                    {/* Editable Total Years Experience */}
+                    {/* Total Years Experience (Read-only Preview) */}
                     <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <label
-                        htmlFor="parsed-cv-years"
-                        className="text-xs font-semibold text-slate-700"
-                      >
+                      <span className="text-xs font-semibold text-slate-700">
                         {isVi ? "Kinh nghiệm:" : "Experience:"}
-                      </label>
-                      <input
-                        id="parsed-cv-years"
-                        type="number"
-                        min={0}
-                        max={40}
-                        step={0.5}
-                        value={parsedCv.totalYearsExperience}
-                        onChange={(e) => {
-                          const val = Number.parseFloat(e.target.value);
-                          const nextYears = Number.isFinite(val)
-                            ? Math.min(40, Math.max(0, val))
-                            : 0;
-                          setParsedCv((prev) =>
-                            prev ? { ...prev, totalYearsExperience: nextYears } : prev,
-                          );
-                        }}
-                        className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
-                      />
+                      </span>
+                      <span className="inline-flex items-center rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-900">
+                        {parsedCv.totalYearsExperience}
+                      </span>
                       <span className="text-xs text-slate-600">
                         {isVi ? "năm kinh nghiệm" : "years exp"}
                       </span>
