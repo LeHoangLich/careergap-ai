@@ -249,3 +249,20 @@ export async function consumeJdParseRateLimit(params: {
     }),
   );
 }
+
+export async function consumeCvParseRateLimit(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  return consumeRateLimitWithContext(
+    getRateLimitContext(params, {
+      prefix: "cv-parse:",
+      anonEnvName: "RATE_LIMIT_CV_ANON_DAILY",
+      anonDefault: 20,
+      userEnvName: "RATE_LIMIT_CV_USER_DAILY",
+      userDefault: 50,
+      minIpCeiling: 100,
+    }),
+  );
+}
