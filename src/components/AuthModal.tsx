@@ -12,6 +12,13 @@ export interface AuthModalProps {
 }
 
 type AuthMode = "login" | "register";
+type AccountRole = "candidate" | "recruiter";
+
+interface CompanyOption {
+  id: string;
+  name: string;
+  slug: string;
+}
 
 export function AuthModal({
   isOpen,
@@ -20,6 +27,10 @@ export function AuthModal({
 }: AuthModalProps) {
   const { t } = useLanguage();
   const [mode, setMode] = useState<AuthMode>("login");
+  const [role, setRole] = useState<AccountRole>("candidate");
+  const [companyId, setCompanyId] = useState("");
+  const [companies, setCompanies] = useState<CompanyOption[]>([]);
+  const [companiesLoaded, setCompaniesLoaded] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,6 +47,32 @@ export function AuthModal({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, busy, onClose]);
+
+  useEffect(() => {
+    if (!isOpen || mode !== "register" || role !== "recruiter" || companiesLoaded) {
+      return;
+    }
+
+    let active = true;
+    async function loadCompanies() {
+      try {
+        const response = await fetch("/api/companies", { cache: "no-store" });
+        if (!response.ok) return;
+        const data = (await response.json()) as { companies?: CompanyOption[] };
+        if (active && Array.isArray(data.companies)) {
+          setCompanies(data.companies);
+          setCompaniesLoaded(true);
+        }
+      } catch {
+        // Ignore passive fetch error
+      }
+    }
+
+    void loadCompanies();
+    return () => {
+      active = false;
+    };
+  }, [isOpen, mode, role, companiesLoaded]);
 
   if (!isOpen) {
     return null;
@@ -56,7 +93,15 @@ export function AuthModal({
       const endpoint =
         mode === "register" ? "/api/auth/register" : "/api/auth/login";
       const body =
-        mode === "register" ? { name, email, password } : { email, password };
+        mode === "register"
+          ? {
+              name,
+              email,
+              password,
+              role,
+              companyId: role === "recruiter" ? companyId : null,
+            }
+          : { email, password };
 
       const response = await fetch(endpoint, {
         method: "POST",
@@ -82,7 +127,7 @@ export function AuthModal({
     }
   };
 
-  const handleDemoSignIn = async () => {
+  const handleDemoSignIn = async (demoRole: AccountRole) => {
     if (busy) return;
     setError(null);
     setBusy(true);
@@ -90,6 +135,8 @@ export function AuthModal({
     try {
       const response = await fetch("/api/auth/demo", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: demoRole }),
       });
       const data = (await response.json().catch(() => null)) as {
         user?: DemoUser;
@@ -189,24 +236,87 @@ export function AuthModal({
           )}
 
           {mode === "register" && (
-            <div>
-              <label
-                htmlFor="auth-name"
-                className="block text-xs font-semibold uppercase tracking-wider text-body"
-              >
-                {t.auth.nameLabel}
-              </label>
-              <input
-                id="auth-name"
-                type="text"
-                required
-                minLength={2}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t.auth.namePlaceholder}
-                className="mt-1.5 h-11 w-full rounded-xl border border-line-strong bg-card px-3.5 text-sm text-ink placeholder:text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
-              />
-            </div>
+            <>
+              <div>
+                <span className="block text-xs font-semibold uppercase tracking-wider text-body">
+                  {t.auth.roleLabel}
+                </span>
+                <div
+                  role="group"
+                  aria-label={t.auth.roleLabel}
+                  className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-xl bg-chip p-1"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={role === "candidate"}
+                    onClick={() => setRole("candidate")}
+                    className={`rounded-lg px-3 py-2 text-xs font-bold transition-all ${
+                      role === "candidate"
+                        ? "bg-card text-brand-700 shadow-xs"
+                        : "text-body hover:text-ink"
+                    }`}
+                  >
+                    {t.auth.candidateRole}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={role === "recruiter"}
+                    onClick={() => setRole("recruiter")}
+                    className={`rounded-lg px-3 py-2 text-xs font-bold transition-all ${
+                      role === "recruiter"
+                        ? "bg-card text-brand-700 shadow-xs"
+                        : "text-body hover:text-ink"
+                    }`}
+                  >
+                    {t.auth.recruiterRole}
+                  </button>
+                </div>
+              </div>
+
+              {role === "recruiter" && (
+                <div>
+                  <label
+                    htmlFor="auth-company"
+                    className="block text-xs font-semibold uppercase tracking-wider text-body"
+                  >
+                    {t.auth.companyLabel}
+                  </label>
+                  <select
+                    id="auth-company"
+                    required
+                    value={companyId}
+                    onChange={(e) => setCompanyId(e.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-xl border border-line-strong bg-card px-3.5 text-sm text-ink focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
+                  >
+                    <option value="">{t.auth.selectCompanyPlaceholder}</option>
+                    {companies.map((company) => (
+                      <option key={company.id} value={company.id}>
+                        {company.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="auth-name"
+                  className="block text-xs font-semibold uppercase tracking-wider text-body"
+                >
+                  {t.auth.nameLabel}
+                </label>
+                <input
+                  id="auth-name"
+                  type="text"
+                  required
+                  minLength={2}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={t.auth.namePlaceholder}
+                  className="mt-1.5 h-11 w-full rounded-xl border border-line-strong bg-card px-3.5 text-sm text-ink placeholder:text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
+                />
+              </div>
+            </>
           )}
 
           <div>
@@ -270,15 +380,27 @@ export function AuthModal({
           <div className="h-px flex-1 bg-line" />
         </div>
 
-        <button
-          type="button"
-          onClick={handleDemoSignIn}
-          disabled={busy}
-          className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-4 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 disabled:opacity-60 sm:text-sm"
-        >
-          <Sparkles className="h-4 w-4 text-brand-700" />
-          <span>{t.auth.demoBtn}</span>
-        </button>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => handleDemoSignIn("candidate")}
+            disabled={busy}
+            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 disabled:opacity-60"
+          >
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-700" />
+            <span>{t.auth.demoBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleDemoSignIn("recruiter")}
+            disabled={busy}
+            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 disabled:opacity-60"
+          >
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-700" />
+            <span>{t.auth.demoRecruiterBtn}</span>
+          </button>
+        </div>
 
         <p className="mt-4 text-center text-xs text-muted">
           {mode === "login" ? t.auth.noAccount : t.auth.hasAccount}{" "}

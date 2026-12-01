@@ -3,7 +3,10 @@ import {
   buildSessionCookieOptions,
   createSessionToken,
 } from "@/lib/auth";
-import { getAuthenticatedUser } from "@/lib/auth-cookie";
+import {
+  getAuthenticatedUser,
+  isDemoAuthEnabled,
+} from "@/lib/auth-cookie";
 import { parseJsonArray, prisma } from "@/lib/db";
 import { AUTH_COOKIE } from "@/lib/i18n";
 
@@ -19,28 +22,112 @@ const DEFAULT_DEMO_SKILLS = [
   "REST API",
 ];
 
+const DEMO_RECRUITER_EMAIL = "recruiter@careergapai.vn";
+const DEMO_RECRUITER_NAME = "Tran Quoc Bao";
+const SANDBOX_COMPANY_SLUG = "careergap-sandbox";
+
 export async function GET(request: Request) {
   const user = await getAuthenticatedUser(request);
   return NextResponse.json({ user }, { status: 200 });
 }
 
-export async function POST() {
-  const user = await prisma.user.upsert({
-    where: { email: DEFAULT_DEMO_EMAIL },
-    update: {},
-    create: {
-      email: DEFAULT_DEMO_EMAIL,
-      name: DEFAULT_DEMO_NAME,
-      role: "candidate",
-      skills: JSON.stringify(DEFAULT_DEMO_SKILLS),
-    },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      skills: true,
-    },
-  });
+export async function POST(request: Request) {
+  if (!isDemoAuthEnabled()) {
+    return NextResponse.json(
+      { error: "Demo authentication is disabled." },
+      { status: 403 },
+    );
+  }
+
+  let requestedRole: "candidate" | "recruiter" = "candidate";
+  if (request) {
+    try {
+      const rawBody: unknown = await request.json();
+      if (
+        rawBody &&
+        typeof rawBody === "object" &&
+        !Array.isArray(rawBody) &&
+        (rawBody as { role?: unknown }).role === "recruiter"
+      ) {
+        requestedRole = "recruiter";
+      }
+    } catch {
+      // Empty or invalid JSON body defaults to candidate
+    }
+  }
+
+  let user: {
+    id: string;
+    email: string;
+    name: string;
+    role: string;
+    companyId: string | null;
+    skills: string;
+  };
+
+  if (requestedRole === "recruiter") {
+    let sandboxCompany = await prisma.company.findUnique({
+      where: { slug: SANDBOX_COMPANY_SLUG },
+      select: { id: true },
+    });
+
+    if (!sandboxCompany) {
+      sandboxCompany = await prisma.company.create({
+        data: {
+          slug: SANDBOX_COMPANY_SLUG,
+          name: "CareerGap Sandbox",
+          logoText: "CG",
+          city: "Ho Chi Minh",
+          industry: "Software",
+          companySize: "50-100",
+          description: "Sandbox company for demo recruiter accounts",
+        },
+        select: { id: true },
+      });
+    }
+
+    user = await prisma.user.upsert({
+      where: { email: DEMO_RECRUITER_EMAIL },
+      update: {
+        role: "recruiter",
+        companyId: sandboxCompany.id,
+      },
+      create: {
+        email: DEMO_RECRUITER_EMAIL,
+        name: DEMO_RECRUITER_NAME,
+        role: "recruiter",
+        companyId: sandboxCompany.id,
+        skills: "[]",
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        companyId: true,
+        skills: true,
+      },
+    });
+  } else {
+    user = await prisma.user.upsert({
+      where: { email: DEFAULT_DEMO_EMAIL },
+      update: {},
+      create: {
+        email: DEFAULT_DEMO_EMAIL,
+        name: DEFAULT_DEMO_NAME,
+        role: "candidate",
+        skills: JSON.stringify(DEFAULT_DEMO_SKILLS),
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        companyId: true,
+        skills: true,
+      },
+    });
+  }
 
   const token = createSessionToken({ userId: user.id, email: user.email });
   const response = NextResponse.json(
@@ -49,6 +136,8 @@ export async function POST() {
         id: user.id,
         email: user.email,
         name: user.name,
+        role: user.role === "recruiter" ? "recruiter" : "candidate",
+        companyId: user.companyId ?? null,
         skills: parseJsonArray(user.skills),
       },
     },

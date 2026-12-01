@@ -57,7 +57,9 @@ afterAll(async () => {
 
 describe("/api/career-gap/history/[id] (PATCH & DELETE)", () => {
   it("persists deduplicated completedActions for owner, enforces 401/404/400, and deletes own record", async () => {
-    const authRes = await demoAuthPost();
+    const authRes = await demoAuthPost(
+      new Request("http://localhost:3000/api/auth/demo", { method: "POST" }),
+    );
     const authCookie =
       (authRes.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
 

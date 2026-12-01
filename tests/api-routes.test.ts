@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { AUTH_COOKIE } from "@/lib/i18n";
 import { GET as popularTagsGet } from "@/app/api/v1/tags/populars/route";
+import { GET as companiesGet } from "@/app/api/companies/route";
 import { GET as jobsGet } from "@/app/api/jobs/route";
 import { POST as feedbackPost } from "@/app/api/feedback/route";
 import {
@@ -284,7 +285,9 @@ describe("POST /api/feedback", () => {
 
 describe("/api/auth/demo (GET, POST, DELETE)", () => {
   it("POST returns seeded demo user demo@careergapai.vn, ignores arbitrary emails, and sets signed HttpOnly AUTH_COOKIE", async () => {
-    const res = await demoAuthPost();
+    const res = await demoAuthPost(
+      new Request("http://localhost:3000/api/auth/demo", { method: "POST" }),
+    );
     expect(res.status).toBe(200);
 
     const payload = (await res.json()) as {
@@ -354,5 +357,93 @@ describe("/api/auth/demo (GET, POST, DELETE)", () => {
     expect(await delRes.json()).toEqual({ ok: true, user: null });
     const delCookie = delRes.headers.get("set-cookie") ?? "";
     expect(delCookie).toContain(`${AUTH_COOKIE}=`);
+  });
+
+  it("POST with { role: 'recruiter' } returns recruiter@careergapai.vn linked to careergap-sandbox and sets AUTH_COOKIE", async () => {
+    const res = await demoAuthPost(
+      new Request("http://localhost:3000/api/auth/demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: "recruiter" }),
+      }),
+    );
+    expect(res.status).toBe(200);
+
+    const payload = (await res.json()) as {
+      user: {
+        id: string;
+        email: string;
+        name: string;
+        role: string;
+        companyId: string | null;
+        skills: string[];
+      };
+    };
+
+    const sandboxCompany = await prisma.company.findUnique({
+      where: { slug: "careergap-sandbox" },
+      select: { id: true },
+    });
+
+    expect(sandboxCompany).not.toBeNull();
+    expect(payload.user.email).toBe("recruiter@careergapai.vn");
+    expect(payload.user.role).toBe("recruiter");
+    expect(payload.user.companyId).toBe(sandboxCompany?.id);
+
+    const setCookie = res.headers.get("set-cookie") ?? "";
+    expect(setCookie).toContain(`${AUTH_COOKIE}=`);
+  });
+
+  it("POST returns 403 and sets no AUTH_COOKIE when ENABLE_DEMO_AUTH is false", async () => {
+    const previous = process.env.ENABLE_DEMO_AUTH;
+    process.env.ENABLE_DEMO_AUTH = "false";
+    try {
+      const res = await demoAuthPost(
+        new Request("http://localhost:3000/api/auth/demo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role: "recruiter" }),
+        }),
+      );
+      expect(res.status).toBe(403);
+      const setCookie = res.headers.get("set-cookie") ?? "";
+      expect(setCookie).not.toContain(`${AUTH_COOKIE}=`);
+    } finally {
+      if (previous === undefined) {
+        delete process.env.ENABLE_DEMO_AUTH;
+      } else {
+        process.env.ENABLE_DEMO_AUTH = previous;
+      }
+    }
+  });
+});
+
+describe("GET /api/companies", () => {
+  it("returns 200 with non-empty companies array ordered by name ascending", async () => {
+    const res = await companiesGet();
+    expect(res.status).toBe(200);
+
+    const payload = (await res.json()) as {
+      companies: Array<{ id: string; name: string; slug: string }>;
+    };
+
+    expect(Array.isArray(payload.companies)).toBe(true);
+    expect(payload.companies.length).toBeGreaterThan(0);
+
+    for (let i = 0; i < payload.companies.length; i += 1) {
+      const company = payload.companies[i];
+      expect(typeof company.id).toBe("string");
+      expect(company.id.length).toBeGreaterThan(0);
+      expect(typeof company.name).toBe("string");
+      expect(company.name.length).toBeGreaterThan(0);
+      expect(typeof company.slug).toBe("string");
+      expect(company.slug.length).toBeGreaterThan(0);
+
+      if (i > 0) {
+        expect(
+          payload.companies[i - 1].name.localeCompare(company.name),
+        ).toBeLessThanOrEqual(0);
+      }
+    }
   });
 });

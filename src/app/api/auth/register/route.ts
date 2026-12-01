@@ -5,6 +5,7 @@ import {
   createSessionToken,
   hashPassword,
 } from "@/lib/auth";
+import { mergeAnonHistoryToUser } from "@/lib/auth-cookie";
 import { prisma } from "@/lib/db";
 import { AUTH_COOKIE } from "@/lib/i18n";
 
@@ -19,6 +20,8 @@ const registerSchema = z.object({
     .string()
     .min(8, "Password must be at least 8 characters.")
     .max(128, "Password must not exceed 128 characters."),
+  role: z.enum(["candidate", "recruiter"]).default("candidate"),
+  companyId: z.string().trim().optional(),
 });
 
 export async function POST(request: Request) {
@@ -46,6 +49,31 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
 
+  const role = parsed.data.role;
+  let companyId: string | null = null;
+
+  if (role === "recruiter") {
+    const requestedCompanyId = parsed.data.companyId;
+    if (!requestedCompanyId) {
+      return NextResponse.json(
+        { error: "Recruiter accounts require a valid companyId." },
+        { status: 400 },
+      );
+    }
+
+    const company = await prisma.company.findUnique({
+      where: { id: requestedCompanyId },
+      select: { id: true },
+    });
+    if (!company) {
+      return NextResponse.json(
+        { error: "Selected company was not found." },
+        { status: 400 },
+      );
+    }
+    companyId = company.id;
+  }
+
   const email = parsed.data.email.toLowerCase();
   const existing = await prisma.user.findUnique({
     where: { email },
@@ -64,15 +92,20 @@ export async function POST(request: Request) {
       email,
       name: parsed.data.name,
       passwordHash: hashPassword(parsed.data.password),
-      role: "candidate",
+      role,
+      companyId,
       skills: "[]",
     },
     select: {
       id: true,
       email: true,
       name: true,
+      role: true,
+      companyId: true,
     },
   });
+
+  await mergeAnonHistoryToUser(user.id, request);
 
   const token = createSessionToken({ userId: user.id, email: user.email });
   const response = NextResponse.json(
@@ -81,6 +114,8 @@ export async function POST(request: Request) {
         id: user.id,
         email: user.email,
         name: user.name,
+        role: user.role === "recruiter" ? "recruiter" : "candidate",
+        companyId: user.companyId ?? null,
         skills: [] as string[],
       },
     },

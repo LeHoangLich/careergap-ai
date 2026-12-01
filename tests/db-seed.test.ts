@@ -117,4 +117,26 @@ describe("SQLite Prisma schema & ITviec-style seed data", () => {
       expect(article.excerptVi.trim().length).toBeGreaterThan(0);
     }
   });
+
+  it("seeds sandbox company, recruiter@careergapai.vn, and at least 1 sandbox job", async () => {
+    const sandboxCompany = await prisma.company.findUnique({
+      where: { slug: "careergap-sandbox" },
+    });
+
+    expect(sandboxCompany).not.toBeNull();
+
+    const recruiter = await prisma.user.findUnique({
+      where: { email: "recruiter@careergapai.vn" },
+    });
+
+    expect(recruiter).not.toBeNull();
+    expect(recruiter?.role).toBe("recruiter");
+    expect(recruiter?.companyId).toBe(sandboxCompany?.id);
+
+    const sandboxJobsCount = await prisma.job.count({
+      where: { companyId: sandboxCompany!.id },
+    });
+
+    expect(sandboxJobsCount).toBeGreaterThanOrEqual(1);
+  });
 });

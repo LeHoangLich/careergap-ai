@@ -160,6 +160,23 @@ const COMPANIES: CompanySeed[] = [
     isTopEmployer: true,
     rating: 4.5,
   },
+  {
+    slug: "careergap-sandbox",
+    name: "CareerGap Sandbox Studio",
+    logoText: "CG",
+    logoColor: "#4F46E5",
+    city: "Ho Chi Minh",
+    country: "Vietnam",
+    industry: "AI & Career Tech",
+    companySize: "50-100 employees",
+    workingDays: "Monday - Friday",
+    overtimePolicy: "No OT",
+    description:
+      "Dedicated sandbox employer for testing recruiter workflows and AI CV screening.",
+    skills: ["TypeScript", "React", "Next.js", "PostgreSQL"],
+    isTopEmployer: false,
+    rating: 4.8,
+  },
 ];
 
 const JOBS: JobSeed[] = [
@@ -545,6 +562,33 @@ const JOBS: JobSeed[] = [
     ],
     isHot: false,
   },
+  {
+    slug: "sandbox-fullstack-engineer-careergap",
+    title: "Full-Stack Engineer (Sandbox)",
+    companySlug: "careergap-sandbox",
+    city: "Ho Chi Minh",
+    workMode: "Hybrid",
+    salaryMin: 1800,
+    salaryMax: 3000,
+    currency: "USD",
+    level: "Mid-Senior",
+    skills: ["TypeScript", "React", "Next.js", "PostgreSQL", "Docker"],
+    summary:
+      "Build full-stack AI career tools with Next.js, TypeScript, PostgreSQL, and Docker in our sandbox engineering studio.",
+    description:
+      "Sandbox role for testing end-to-end recruiter job posting, candidate application, and AI CV screening workflows.",
+    requirements: [
+      "3+ years of experience with TypeScript, React, and Next.js",
+      "Solid PostgreSQL schema design and query optimization skills",
+      "Experience containerizing web applications with Docker",
+    ],
+    benefits: [
+      "Hybrid work arrangement in Ho Chi Minh City",
+      "Annual learning and conference budget",
+      "Comprehensive health insurance",
+    ],
+    isHot: false,
+  },
 ];
 
 const SKILL_TAGS: SkillTagSeed[] = [
@@ -712,6 +756,28 @@ async function main() {
     });
     companyIdBySlug.set(company.slug, record.id);
   }
+
+  const sandboxCompanyId = companyIdBySlug.get("careergap-sandbox");
+  if (!sandboxCompanyId) {
+    throw new Error("Missing seeded sandbox company: careergap-sandbox");
+  }
+
+  await prisma.user.upsert({
+    where: { email: "recruiter@careergapai.vn" },
+    update: {
+      name: "Tran Quoc Bao",
+      role: "recruiter",
+      companyId: sandboxCompanyId,
+      skills: JSON.stringify([]),
+    },
+    create: {
+      email: "recruiter@careergapai.vn",
+      name: "Tran Quoc Bao",
+      role: "recruiter",
+      companyId: sandboxCompanyId,
+      skills: JSON.stringify([]),
+    },
+  });
 
   for (const job of JOBS) {
     const companyId = companyIdBySlug.get(job.companySlug);

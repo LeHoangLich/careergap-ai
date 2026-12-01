@@ -63,6 +63,11 @@ export interface Dictionary {
   auth: {
     signInTab: string;
     registerTab: string;
+    roleLabel: string;
+    candidateRole: string;
+    recruiterRole: string;
+    companyLabel: string;
+    selectCompanyPlaceholder: string;
     nameLabel: string;
     namePlaceholder: string;
     emailLabel: string;
@@ -72,6 +77,7 @@ export interface Dictionary {
     signInBtn: string;
     registerBtn: string;
     demoBtn: string;
+    demoRecruiterBtn: string;
     orDivider: string;
     noAccount: string;
     hasAccount: string;
@@ -135,6 +141,11 @@ export const dictionary: Record<Locale, Dictionary> = {
     auth: {
       signInTab: "Sign In",
       registerTab: "Create Account",
+      roleLabel: "Account Role",
+      candidateRole: "Candidate",
+      recruiterRole: "Recruiter",
+      companyLabel: "Company",
+      selectCompanyPlaceholder: "Select your company...",
       nameLabel: "Full Name",
       namePlaceholder: "Nguyen Minh Khoa",
       emailLabel: "Email",
@@ -144,6 +155,7 @@ export const dictionary: Record<Locale, Dictionary> = {
       signInBtn: "Sign In",
       registerBtn: "Create Account",
       demoBtn: "1-Click Demo Candidate",
+      demoRecruiterBtn: "Demo Recruiter (Sandbox)",
       orDivider: "or",
       noAccount: "New to CareerGap AI?",
       hasAccount: "Already have an account?",
@@ -205,6 +217,11 @@ export const dictionary: Record<Locale, Dictionary> = {
     auth: {
       signInTab: "Đăng nhập",
       registerTab: "Đăng ký",
+      roleLabel: "Vai trò tài khoản",
+      candidateRole: "Ứng viên",
+      recruiterRole: "Nhà tuyển dụng",
+      companyLabel: "Công ty",
+      selectCompanyPlaceholder: "Chọn công ty của bạn...",
       nameLabel: "Họ và tên",
       namePlaceholder: "Nguyễn Minh Khoa",
       emailLabel: "Email",
@@ -214,6 +231,7 @@ export const dictionary: Record<Locale, Dictionary> = {
       signInBtn: "Đăng nhập",
       registerBtn: "Tạo tài khoản",
       demoBtn: "Dùng thử 1 chạm (Ứng viên Demo)",
+      demoRecruiterBtn: "Demo Nhà tuyển dụng (Sandbox)",
       orDivider: "hoặc",
       noAccount: "Chưa có tài khoản?",
       hasAccount: "Đã có tài khoản?",

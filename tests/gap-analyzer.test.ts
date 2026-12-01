@@ -510,7 +510,9 @@ describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/histo
   });
 
   it("persists CareerGapAnalysis in DB for authenticated user and isolates history from unauthenticated or other sessions", async () => {
-    const authRes = await demoAuthPost();
+    const authRes = await demoAuthPost(
+      new Request("http://localhost:3000/api/auth/demo", { method: "POST" }),
+    );
     const authCookiePair = (authRes.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
 
     const req = new Request("http://localhost:3000/api/career-gap/analyze", {

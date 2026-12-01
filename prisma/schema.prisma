@@ -15,8 +15,13 @@ model User {
   passwordHash String?
   role         String              @default("candidate")
   skills       String              @default("[]") // JSON string array
+  companyId    String?
+  company      Company?            @relation(fields: [companyId], references: [id], onDelete: SetNull)
   createdAt    DateTime            @default(now())
   analyses     CareerGapAnalysis[]
+  applications JobApplication[]
+
+  @@index([companyId])
 }
 
 model Company {
@@ -37,6 +42,7 @@ model Company {
   rating         Float    @default(4.5)
   createdAt      DateTime @default(now())
   jobs           Job[]
+  users          User[]
 }
 
 model Job {
@@ -59,8 +65,10 @@ model Job {
   requirements String              @default("[]") // JSON string array of bullet strings
   benefits     String              @default("[]") // JSON string array of bullet strings
   isHot        Boolean             @default(false)
+  isActive     Boolean             @default(true)
   createdAt    DateTime            @default(now())
   analyses     CareerGapAnalysis[]
+  applications JobApplication[]
 }
 
 model SkillTag {
@@ -108,10 +116,36 @@ model CareerGapAnalysis {
   inputHash        String?
   provider         String   @default("mock") // "gemini" | "openai" | "mock"
   createdAt        DateTime @default(now())
+  applications     JobApplication[]
 
   @@index([userId])
   @@index([sessionId])
   @@index([inputHash])
+}
+
+model JobApplication {
+  id                     String             @id @default(cuid())
+  jobId                  String
+  job                    Job                @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  candidateId            String?
+  candidate              User?              @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  analysisId             String?
+  analysis               CareerGapAnalysis? @relation(fields: [analysisId], references: [id], onDelete: SetNull)
+  candidateName          String             @default("")
+  candidateEmail         String             @default("")
+  cvText                 String
+  coverNote              String             @default("")
+  source                 String             @default("candidate_apply")
+  status                 String             @default("pending")
+  matchScore             Int?
+  screeningJson          String?
+  interviewQuestionsJson String?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  @@unique([jobId, candidateId])
+  @@index([jobId])
+  @@index([candidateId])
 }
 
 model Feedback {

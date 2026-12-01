@@ -12,6 +12,8 @@ export interface DemoUser {
   id: string;
   email: string;
   name: string;
+  role: "candidate" | "recruiter";
+  companyId: string | null;
   skills: string[];
 }
 

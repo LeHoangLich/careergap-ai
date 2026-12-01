@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
 import { isValidAnonSessionId, verifySessionToken } from "@/lib/auth";
 import { parseJsonArray, prisma } from "@/lib/db";
 import { ANON_SESSION_COOKIE, AUTH_COOKIE } from "@/lib/i18n";
@@ -7,6 +8,8 @@ export interface AuthenticatedUser {
   id: string;
   email: string;
   name: string;
+  role: "candidate" | "recruiter";
+  companyId: string | null;
   skills: string[];
 }
 
@@ -75,6 +78,8 @@ export async function getAuthenticatedUser(
       id: true,
       email: true,
       name: true,
+      role: true,
+      companyId: true,
       skills: true,
     },
   });
@@ -87,8 +92,66 @@ export async function getAuthenticatedUser(
     id: user.id,
     email: user.email,
     name: user.name,
+    role: user.role === "recruiter" ? "recruiter" : "candidate",
+    companyId: user.companyId ?? null,
     skills: parseJsonArray(user.skills),
   };
+}
+
+export async function requireAuthenticatedUser(
+  request?: Request,
+): Promise<{ user: AuthenticatedUser } | { response: NextResponse }> {
+  const user = await getAuthenticatedUser(request);
+  if (!user) {
+    return {
+      response: NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 },
+      ),
+    };
+  }
+  return { user };
+}
+
+export async function requireRecruiter(
+  request?: Request,
+  targetCompanyId?: string | null,
+): Promise<
+  { user: AuthenticatedUser & { companyId: string } } | { response: NextResponse }
+> {
+  const auth = await requireAuthenticatedUser(request);
+  if ("response" in auth) {
+    return auth;
+  }
+
+  if (auth.user.role !== "recruiter" || !auth.user.companyId) {
+    return {
+      response: NextResponse.json(
+        { error: "Recruiter access required." },
+        { status: 403 },
+      ),
+    };
+  }
+
+  if (targetCompanyId && auth.user.companyId !== targetCompanyId) {
+    return {
+      response: NextResponse.json(
+        { error: "Forbidden for this company." },
+        { status: 403 },
+      ),
+    };
+  }
+
+  return {
+    user: {
+      ...auth.user,
+      companyId: auth.user.companyId,
+    },
+  };
+}
+
+export function isDemoAuthEnabled(): boolean {
+  return process.env.ENABLE_DEMO_AUTH?.trim().toLowerCase() !== "false";
 }
 
 export async function readAnonSessionId(
@@ -96,4 +159,24 @@ export async function readAnonSessionId(
 ): Promise<string | null> {
   const value = await readCookieFromRequest(ANON_SESSION_COOKIE, request);
   return isValidAnonSessionId(value) ? value : null;
+}
+
+export async function mergeAnonHistoryToUser(
+  userId: string,
+  request?: Request,
+): Promise<number> {
+  const anonSessionId = await readAnonSessionId(request);
+  if (!anonSessionId) {
+    return 0;
+  }
+
+  const result = await prisma.careerGapAnalysis.updateMany({
+    where: {
+      userId: null,
+      sessionId: anonSessionId,
+    },
+    data: { userId },
+  });
+
+  return result.count;
 }

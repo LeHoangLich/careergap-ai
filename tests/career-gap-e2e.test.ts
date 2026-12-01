@@ -87,7 +87,9 @@ describe("Career Gap Studio E2E Round-Trip (/career-gap + APIs)", () => {
 
   it("completes full round-trip: POST /api/career-gap/analyze (seeded job + sample CV) -> GET /api/career-gap/history", async () => {
     await withAiEnv({}, async () => {
-      const authRes = await demoAuthPost();
+      const authRes = await demoAuthPost(
+        new Request("http://localhost:3000/api/auth/demo", { method: "POST" }),
+      );
       const authCookiePair =
         (authRes.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
 

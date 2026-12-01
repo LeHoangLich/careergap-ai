@@ -5,6 +5,7 @@ import {
   createSessionToken,
   verifyPassword,
 } from "@/lib/auth";
+import { mergeAnonHistoryToUser } from "@/lib/auth-cookie";
 import { parseJsonArray, prisma } from "@/lib/db";
 import { AUTH_COOKIE } from "@/lib/i18n";
 
@@ -44,6 +45,8 @@ export async function POST(request: Request) {
       id: true,
       email: true,
       name: true,
+      role: true,
+      companyId: true,
       skills: true,
       passwordHash: true,
     },
@@ -56,6 +59,8 @@ export async function POST(request: Request) {
     );
   }
 
+  await mergeAnonHistoryToUser(user.id, request);
+
   const token = createSessionToken({ userId: user.id, email: user.email });
   const response = NextResponse.json(
     {
@@ -63,6 +68,8 @@ export async function POST(request: Request) {
         id: user.id,
         email: user.email,
         name: user.name,
+        role: user.role === "recruiter" ? "recruiter" : "candidate",
+        companyId: user.companyId ?? null,
         skills: parseJsonArray(user.skills),
       },
     },
