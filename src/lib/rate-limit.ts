@@ -176,12 +176,15 @@ export async function getAnalyzeRateLimitStatus(params: {
   };
 }
 
-async function consumeRateLimitWithContext(
+type RateLimitDbClient = Pick<typeof prisma, "apiRateLimit">;
+
+async function runConsumeRateLimit(
+  db: RateLimitDbClient,
   context: ReturnType<typeof getRateLimitContext>,
 ): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
   const { windowKey, retryAfterSeconds, checks } = context;
 
-  const existingRows = await prisma.apiRateLimit.findMany({
+  const existingRows = await db.apiRateLimit.findMany({
     where: {
       key: { in: checks.map((check) => check.key) },
       windowKey,
@@ -202,26 +205,26 @@ async function consumeRateLimitWithContext(
     }
   }
 
-  const updatedRows = await Promise.all(
-    checks.map((check) =>
-      prisma.apiRateLimit.upsert({
-        where: {
-          key_windowKey: {
-            key: check.key,
-            windowKey,
-          },
-        },
-        update: {
-          count: { increment: 1 },
-        },
-        create: {
+  const updatedRows = [];
+  for (const check of checks) {
+    const row = await db.apiRateLimit.upsert({
+      where: {
+        key_windowKey: {
           key: check.key,
           windowKey,
-          count: 1,
         },
-      }),
-    ),
-  );
+      },
+      update: {
+        count: { increment: 1 },
+      },
+      create: {
+        key: check.key,
+        windowKey,
+        count: 1,
+      },
+    });
+    updatedRows.push(row);
+  }
 
   const primaryLimit = checks[0].limit;
   const newPrimaryCount = updatedRows[0].count;
@@ -232,6 +235,15 @@ async function consumeRateLimitWithContext(
     remaining: Math.max(0, primaryLimit - newPrimaryCount),
     retryAfterSeconds,
   };
+}
+
+async function consumeRateLimitWithContext(
+  context: ReturnType<typeof getRateLimitContext>,
+): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  if (typeof prisma.$transaction === "function") {
+    return prisma.$transaction((tx) => runConsumeRateLimit(tx, context));
+  }
+  return runConsumeRateLimit(prisma, context);
 }
 
 export async function consumeAnalyzeRateLimit(params: {
@@ -272,6 +284,40 @@ export async function consumeCvParseRateLimit(params: {
       userEnvName: "RATE_LIMIT_CV_USER_DAILY",
       userDefault: 50,
       minIpCeiling: 100,
+    }),
+  );
+}
+
+export async function consumeRecruiterScreenRateLimit(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  return consumeRateLimitWithContext(
+    getRateLimitContext(params, {
+      prefix: "recruiter-screen:",
+      anonEnvName: "RATE_LIMIT_RECRUITER_SCREEN_ANON_DAILY",
+      anonDefault: 5,
+      userEnvName: "RATE_LIMIT_RECRUITER_SCREEN_DAILY",
+      userDefault: 15,
+      minIpCeiling: 30,
+    }),
+  );
+}
+
+export async function consumeInterviewQuestionsRateLimit(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  return consumeRateLimitWithContext(
+    getRateLimitContext(params, {
+      prefix: "interview-q:",
+      anonEnvName: "RATE_LIMIT_INTERVIEW_Q_ANON_DAILY",
+      anonDefault: 5,
+      userEnvName: "RATE_LIMIT_INTERVIEW_Q_DAILY",
+      userDefault: 30,
+      minIpCeiling: 60,
     }),
   );
 }

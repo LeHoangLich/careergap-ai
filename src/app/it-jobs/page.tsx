@@ -44,6 +44,7 @@ export default async function ItJobsPage({ searchParams }: ItJobsPageProps) {
     searchParams,
     cookies(),
     prisma.job.findMany({
+      where: { isActive: true, moderationStatus: "approved" },
       include: { company: true },
       orderBy: [{ isHot: "desc" }, { createdAt: "desc" }],
     }),

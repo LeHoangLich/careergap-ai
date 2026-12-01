@@ -46,7 +46,11 @@ export async function POST(request: Request) {
       email: true,
       name: true,
       role: true,
+      adminTier: true,
       companyId: true,
+      accountStatus: true,
+      deletedAt: true,
+      phone: true,
       skills: true,
       passwordHash: true,
     },
@@ -59,7 +63,30 @@ export async function POST(request: Request) {
     );
   }
 
+  if (user.deletedAt) {
+    return NextResponse.json(
+      { error: "This account has been deactivated." },
+      { status: 403 },
+    );
+  }
+
+  if (user.accountStatus === "suspended") {
+    return NextResponse.json(
+      { error: "Your account has been suspended." },
+      { status: 403 },
+    );
+  }
+
   await mergeAnonHistoryToUser(user.id, request);
+
+  const normalizedRole =
+    user.role === "admin" || user.role === "recruiter" ? user.role : "candidate";
+  const normalizedAdminTier =
+    normalizedRole === "admin"
+      ? user.adminTier === "moderator"
+        ? "moderator"
+        : "super_admin"
+      : null;
 
   const token = createSessionToken({ userId: user.id, email: user.email });
   const response = NextResponse.json(
@@ -68,8 +95,11 @@ export async function POST(request: Request) {
         id: user.id,
         email: user.email,
         name: user.name,
-        role: user.role === "recruiter" ? "recruiter" : "candidate",
+        role: normalizedRole,
+        adminTier: normalizedAdminTier,
         companyId: user.companyId ?? null,
+        accountStatus: user.accountStatus,
+        phone: user.phone ?? null,
         skills: parseJsonArray(user.skills),
       },
     },

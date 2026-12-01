@@ -181,7 +181,7 @@ describe("rate-limit helpers", () => {
 });
 
 describe("input hash caching & Neon rate limiting", () => {
-  it("returns cached: true on identical input, calls generateObject once, and deducts caller quota on every analysis", async () => {
+  it("returns cached: true on identical input, calls generateObject once, and does not deduct quota on cache hit", async () => {
     const testIp = makeUniqueTestIp();
     const mockedGenerate = vi.mocked(generateObject);
     mockedGenerate.mockClear();
@@ -265,7 +265,7 @@ describe("input hash caching & Neon rate limiting", () => {
       const cookiePair =
         (res1.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
 
-      // Second identical request -> cache hit, no extra generateObject call, deducts 1 turn from caller quota
+      // Second identical request -> cache hit, no extra generateObject call, does NOT deduct caller quota
       const res2 = await analyzePost(
         new Request("http://localhost:3000/api/career-gap/analyze", {
           method: "POST",
@@ -285,13 +285,13 @@ describe("input hash caching & Neon rate limiting", () => {
       expect(data2.analysis.cached).toBe(true);
       expect(data2.analysis.id).toBe(data1.analysis.id);
       expect(data2.rateLimit.limit).toBe(5);
-      expect(data2.rateLimit.remaining).toBe(3);
+      expect(data2.rateLimit.remaining).toBe(4);
       expect(mockedGenerate).toHaveBeenCalledTimes(1);
 
       const rateRowAfterHit = await prisma.apiRateLimit.findFirst({
         where: { key: `ip:${hashIp(testIp)}` },
       });
-      expect(rateRowAfterHit?.count).toBe(2);
+      expect(rateRowAfterHit?.count).toBe(1);
 
       // Changed cvText -> cache miss, calls generateObject again
       const res3 = await analyzePost(
@@ -317,7 +317,7 @@ describe("input hash caching & Neon rate limiting", () => {
       expect(mockedGenerate).toHaveBeenCalledTimes(2);
 
       // Different session/account submitting the exact same input as `payload`:
-      // saves AI call (cached: true), clones own row, and deducts its own quota
+      // saves AI call (cached: true), clones own row, and does NOT deduct its own quota
       const otherIp = makeUniqueTestIp();
       const crossRes = await analyzePost(
         new Request("http://localhost:3000/api/career-gap/analyze", {
@@ -338,7 +338,7 @@ describe("input hash caching & Neon rate limiting", () => {
       expect(crossData.analysis.cached).toBe(true);
       expect(crossData.analysis.id).not.toBe(data1.analysis.id);
       expect(crossData.rateLimit.limit).toBe(5);
-      expect(crossData.rateLimit.remaining).toBe(4);
+      expect(crossData.rateLimit.remaining).toBe(5);
       expect(mockedGenerate).toHaveBeenCalledTimes(2);
 
       await prisma.apiRateLimit.deleteMany({
@@ -403,6 +403,32 @@ describe("input hash caching & Neon rate limiting", () => {
         expect(blockedBody.limit).toBe(2);
         expect(blockedBody.remaining).toBe(0);
         expect(blockedBody.retryAfterSeconds).toBe(retryAfter);
+
+        // Cached request still succeeds even when rate limit is exhausted (remaining === 0)
+        const cachedWhileExhausted = await analyzePost(
+          new Request("http://localhost:3000/api/career-gap/analyze", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-forwarded-for": testIp,
+            },
+            body: JSON.stringify({
+              targetRole: "Backend Engineer",
+              cvText: `${TEST_MARKER} Rate limit test run #1 with Node.js.`,
+              currentSkills: ["Node.js"],
+              locale: "en",
+            }),
+          }),
+        );
+        expect(cachedWhileExhausted.status).toBe(200);
+        const cachedBody = (await cachedWhileExhausted.json()) as {
+          analysis: { id: string; cached: boolean };
+          rateLimit: { limit: number; remaining: number };
+        };
+        createdAnalysisIds.push(cachedBody.analysis.id);
+        expect(cachedBody.analysis.cached).toBe(true);
+        expect(cachedBody.rateLimit.limit).toBe(2);
+        expect(cachedBody.rateLimit.remaining).toBe(0);
       });
     } finally {
       if (prevLimit === undefined) delete process.env.RATE_LIMIT_ANON_DAILY;

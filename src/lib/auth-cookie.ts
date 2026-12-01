@@ -8,7 +8,10 @@ export interface AuthenticatedUser {
   id: string;
   email: string;
   name: string;
-  role: "candidate" | "recruiter";
+  role: "candidate" | "recruiter" | "admin";
+  adminTier: "super_admin" | "moderator" | null;
+  accountStatus: "registered" | "email_verified" | "active" | "suspended";
+  phone: string | null;
   companyId: string | null;
   skills: string[];
 }
@@ -79,20 +82,42 @@ export async function getAuthenticatedUser(
       email: true,
       name: true,
       role: true,
+      adminTier: true,
+      accountStatus: true,
+      deletedAt: true,
+      phone: true,
       companyId: true,
       skills: true,
     },
   });
 
-  if (!user) {
+  if (!user || user.deletedAt) {
     return null;
   }
+
+  const normalizedRole =
+    user.role === "recruiter" || user.role === "admin" ? user.role : "candidate";
+  const normalizedAdminTier =
+    normalizedRole === "admin"
+      ? user.adminTier === "moderator"
+        ? "moderator"
+        : "super_admin"
+      : null;
+  const normalizedStatus =
+    user.accountStatus === "registered" ||
+    user.accountStatus === "email_verified" ||
+    user.accountStatus === "suspended"
+      ? user.accountStatus
+      : "active";
 
   return {
     id: user.id,
     email: user.email,
     name: user.name,
-    role: user.role === "recruiter" ? "recruiter" : "candidate",
+    role: normalizedRole,
+    adminTier: normalizedAdminTier,
+    accountStatus: normalizedStatus,
+    phone: user.phone ?? null,
     companyId: user.companyId ?? null,
     skills: parseJsonArray(user.skills),
   };
@@ -124,6 +149,24 @@ export async function requireRecruiter(
     return auth;
   }
 
+  if (auth.user.accountStatus === "suspended") {
+    return {
+      response: NextResponse.json(
+        { error: "Account is suspended." },
+        { status: 403 },
+      ),
+    };
+  }
+
+  if (auth.user.accountStatus === "registered") {
+    return {
+      response: NextResponse.json(
+        { error: "Please verify your email first." },
+        { status: 403 },
+      ),
+    };
+  }
+
   if (auth.user.role !== "recruiter" || !auth.user.companyId) {
     return {
       response: NextResponse.json(
@@ -148,6 +191,44 @@ export async function requireRecruiter(
       companyId: auth.user.companyId,
     },
   };
+}
+
+export async function requireAdmin(
+  request?: Request,
+): Promise<{ user: AuthenticatedUser } | { response: NextResponse }> {
+  const auth = await requireAuthenticatedUser(request);
+  if ("response" in auth) {
+    return auth;
+  }
+
+  if (auth.user.role !== "admin") {
+    return {
+      response: NextResponse.json(
+        { error: "Admin access required." },
+        { status: 403 },
+      ),
+    };
+  }
+
+  return { user: auth.user };
+}
+
+export async function requireSuperAdmin(
+  request?: Request,
+): Promise<{ user: AuthenticatedUser } | { response: NextResponse }> {
+  const auth = await requireAdmin(request);
+  if ("response" in auth) {
+    return auth;
+  }
+  if (auth.user.adminTier !== "super_admin") {
+    return {
+      response: NextResponse.json(
+        { error: "Super Admin access required." },
+        { status: 403 },
+      ),
+    };
+  }
+  return { user: auth.user };
 }
 
 export function isDemoAuthEnabled(): boolean {

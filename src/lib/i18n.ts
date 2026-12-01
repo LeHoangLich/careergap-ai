@@ -18,6 +18,9 @@ export interface Dictionary {
     careerGap: string;
     companies: string;
     blog: string;
+    myApplications: string;
+    recruiterPortal: string;
+    adminPanel: string;
     signIn: string;
     signOut: string;
     demoLogin: string;
@@ -66,8 +69,11 @@ export interface Dictionary {
     roleLabel: string;
     candidateRole: string;
     recruiterRole: string;
-    companyLabel: string;
-    selectCompanyPlaceholder: string;
+    phoneLabel: string;
+    phonePlaceholder: string;
+    passwordStrengthHint: string;
+    verifyEmailNotice: string;
+    verifyEmailDevLink: string;
     nameLabel: string;
     namePlaceholder: string;
     emailLabel: string;
@@ -84,6 +90,30 @@ export interface Dictionary {
     genericError: string;
     closeLabel: string;
   };
+  applications: {
+    applyNow: string;
+    applyWithAi: string;
+    jobClosed: string;
+    modalTitle: string;
+    cvLabel: string;
+    cvPlaceholder: string;
+    uploadPdf: string;
+    coverNoteLabel: string;
+    coverNotePlaceholder: string;
+    submitBtn: string;
+    updateBtn: string;
+    signInRequired: string;
+    recruiterNotice: string;
+    successTitle: string;
+    viewMyApplications: string;
+    attachedAiScore: string;
+    statusLabels: {
+      pending: string;
+      reviewing: string;
+      shortlisted: string;
+      rejected: string;
+    };
+  };
 }
 
 export const dictionary: Record<Locale, Dictionary> = {
@@ -93,6 +123,9 @@ export const dictionary: Record<Locale, Dictionary> = {
       careerGap: "Career Gap AI",
       companies: "Top Companies",
       blog: "Blog",
+      myApplications: "My Applications",
+      recruiterPortal: "Recruiter Portal",
+      adminPanel: "Admin Review",
       signIn: "Sign In",
       signOut: "Sign Out",
       demoLogin: "Demo Candidate",
@@ -144,8 +177,13 @@ export const dictionary: Record<Locale, Dictionary> = {
       roleLabel: "Account Role",
       candidateRole: "Candidate",
       recruiterRole: "Recruiter",
-      companyLabel: "Company",
-      selectCompanyPlaceholder: "Select your company...",
+      phoneLabel: "Phone Number",
+      phonePlaceholder: "+84 912 345 678",
+      passwordStrengthHint:
+        "Must be at least 8 characters with uppercase, lowercase, and a number.",
+      verifyEmailNotice:
+        "We sent a verification link to your email. Please verify your email before setting up your company.",
+      verifyEmailDevLink: "Verify Email Now (Dev Preview)",
       nameLabel: "Full Name",
       namePlaceholder: "Nguyen Minh Khoa",
       emailLabel: "Email",
@@ -162,6 +200,31 @@ export const dictionary: Record<Locale, Dictionary> = {
       genericError: "Authentication failed. Please check your details and try again.",
       closeLabel: "Close authentication dialog",
     },
+    applications: {
+      applyNow: "Apply Now",
+      applyWithAi: "Apply with AI Result",
+      jobClosed: "Closed",
+      modalTitle: "Apply for Position",
+      cvLabel: "Your CV / Resume",
+      cvPlaceholder: "Paste your CV text or upload a .pdf / .txt / .md file...",
+      uploadPdf: "Upload PDF / TXT",
+      coverNoteLabel: "Cover Note (optional)",
+      coverNotePlaceholder: "Briefly share why you fit this role...",
+      submitBtn: "Submit Application",
+      updateBtn: "Update Application",
+      signInRequired: "Please sign in with a Candidate account to apply.",
+      recruiterNotice:
+        "Recruiter accounts cannot submit job applications. Switch to a Candidate account to apply.",
+      successTitle: "Application Submitted!",
+      viewMyApplications: "View My Applications",
+      attachedAiScore: "Attached AI Match Score",
+      statusLabels: {
+        pending: "Pending",
+        reviewing: "Reviewing",
+        shortlisted: "Shortlisted",
+        rejected: "Rejected",
+      },
+    },
   },
   vi: {
     nav: {
@@ -169,6 +232,9 @@ export const dictionary: Record<Locale, Dictionary> = {
       careerGap: "Phân tích Kỹ năng AI",
       companies: "Công ty Hàng đầu",
       blog: "Cẩm nang IT",
+      myApplications: "Đơn ứng tuyển",
+      recruiterPortal: "Cổng Nhà tuyển dụng",
+      adminPanel: "Duyệt Doanh nghiệp",
       signIn: "Đăng nhập",
       signOut: "Đăng xuất",
       demoLogin: "Ứng viên Demo",
@@ -220,8 +286,13 @@ export const dictionary: Record<Locale, Dictionary> = {
       roleLabel: "Vai trò tài khoản",
       candidateRole: "Ứng viên",
       recruiterRole: "Nhà tuyển dụng",
-      companyLabel: "Công ty",
-      selectCompanyPlaceholder: "Chọn công ty của bạn...",
+      phoneLabel: "Số điện thoại",
+      phonePlaceholder: "+84 912 345 678",
+      passwordStrengthHint:
+        "Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và chữ số.",
+      verifyEmailNotice:
+        "Chúng tôi đã gửi liên kết xác thực đến email của bạn. Vui lòng xác thực email trước khi khai báo công ty.",
+      verifyEmailDevLink: "Xác thực Email ngay (Dev Preview)",
       nameLabel: "Họ và tên",
       namePlaceholder: "Nguyễn Minh Khoa",
       emailLabel: "Email",
@@ -237,6 +308,31 @@ export const dictionary: Record<Locale, Dictionary> = {
       hasAccount: "Đã có tài khoản?",
       genericError: "Xác thực thất bại. Vui lòng kiểm tra thông tin và thử lại.",
       closeLabel: "Đóng hộp thoại đăng nhập",
+    },
+    applications: {
+      applyNow: "Ứng tuyển ngay",
+      applyWithAi: "Ứng tuyển với kết quả AI",
+      jobClosed: "Đã đóng tuyển",
+      modalTitle: "Ứng tuyển vị trí",
+      cvLabel: "CV / Hồ sơ của bạn",
+      cvPlaceholder: "Dán nội dung CV hoặc tải lên file .pdf / .txt / .md...",
+      uploadPdf: "Tải lên PDF / TXT",
+      coverNoteLabel: "Lời nhắn gửi nhà tuyển dụng (tùy chọn)",
+      coverNotePlaceholder: "Chia sẻ ngắn gọn lý do bạn phù hợp với vị trí này...",
+      submitBtn: "Gửi hồ sơ ứng tuyển",
+      updateBtn: "Cập nhật hồ sơ ứng tuyển",
+      signInRequired: "Vui lòng đăng nhập bằng tài khoản Ứng viên để nộp đơn.",
+      recruiterNotice:
+        "Tài khoản Nhà tuyển dụng không thể nộp đơn ứng tuyển. Vui lòng dùng tài khoản Ứng viên.",
+      successTitle: "Đã gửi hồ sơ ứng tuyển!",
+      viewMyApplications: "Xem đơn ứng tuyển của tôi",
+      attachedAiScore: "Điểm phù hợp AI đính kèm",
+      statusLabels: {
+        pending: "Chờ xem xét",
+        reviewing: "Đang xem xét",
+        shortlisted: "Mời phỏng vấn",
+        rejected: "Từ chối",
+      },
     },
   },
 };

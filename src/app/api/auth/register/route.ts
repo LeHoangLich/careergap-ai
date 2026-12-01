@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
@@ -8,6 +9,9 @@ import {
 import { mergeAnonHistoryToUser } from "@/lib/auth-cookie";
 import { prisma } from "@/lib/db";
 import { AUTH_COOKIE } from "@/lib/i18n";
+import { sendNotificationEmail } from "@/lib/mailer";
+
+const PHONE_REGEX = /^[+\d][\d\s-]{8,18}$/;
 
 const registerSchema = z.object({
   name: z
@@ -21,8 +25,12 @@ const registerSchema = z.object({
     .min(8, "Password must be at least 8 characters.")
     .max(128, "Password must not exceed 128 characters."),
   role: z.enum(["candidate", "recruiter"]).default("candidate"),
-  companyId: z.string().trim().optional(),
+  phone: z.string().trim().optional(),
 });
+
+function hasStrongPassword(password: string): boolean {
+  return /[A-Z]/.test(password) && /[a-z]/.test(password) && /\d/.test(password);
+}
 
 export async function POST(request: Request) {
   let rawBody: unknown;
@@ -50,28 +58,27 @@ export async function POST(request: Request) {
   }
 
   const role = parsed.data.role;
-  let companyId: string | null = null;
+  let phone: string | null = null;
 
   if (role === "recruiter") {
-    const requestedCompanyId = parsed.data.companyId;
-    if (!requestedCompanyId) {
+    if (!hasStrongPassword(parsed.data.password)) {
       return NextResponse.json(
-        { error: "Recruiter accounts require a valid companyId." },
+        {
+          error:
+            "Recruiter password must include at least 1 uppercase letter, 1 lowercase letter, and 1 digit.",
+        },
         { status: 400 },
       );
     }
 
-    const company = await prisma.company.findUnique({
-      where: { id: requestedCompanyId },
-      select: { id: true },
-    });
-    if (!company) {
+    const rawPhone = parsed.data.phone ?? "";
+    if (!rawPhone || !PHONE_REGEX.test(rawPhone)) {
       return NextResponse.json(
-        { error: "Selected company was not found." },
+        { error: "Recruiter accounts require a valid phone number." },
         { status: 400 },
       );
     }
-    companyId = company.id;
+    phone = rawPhone;
   }
 
   const email = parsed.data.email.toLowerCase();
@@ -87,13 +94,29 @@ export async function POST(request: Request) {
     );
   }
 
+  let rawVerifyToken: string | null = null;
+  let emailVerifyTokenHash: string | null = null;
+  let emailVerifyExpiresAt: Date | null = null;
+
+  if (role === "recruiter") {
+    rawVerifyToken = randomBytes(32).toString("hex");
+    emailVerifyTokenHash = createHash("sha256")
+      .update(rawVerifyToken)
+      .digest("hex");
+    emailVerifyExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  }
+
   const user = await prisma.user.create({
     data: {
       email,
       name: parsed.data.name,
       passwordHash: hashPassword(parsed.data.password),
       role,
-      companyId,
+      companyId: null,
+      phone,
+      accountStatus: role === "recruiter" ? "registered" : "active",
+      emailVerifyTokenHash,
+      emailVerifyExpiresAt,
       skills: "[]",
     },
     select: {
@@ -102,10 +125,23 @@ export async function POST(request: Request) {
       name: true,
       role: true,
       companyId: true,
+      accountStatus: true,
+      phone: true,
     },
   });
 
   await mergeAnonHistoryToUser(user.id, request);
+
+  let verifyUrl: string | undefined;
+  if (role === "recruiter" && rawVerifyToken) {
+    verifyUrl = `${new URL(request.url).origin}/verify-email?token=${rawVerifyToken}`;
+    await sendNotificationEmail({
+      to: user.email,
+      subject: "Verify your CareerGap AI Recruiter email",
+      text: `Hi ${user.name}, please verify your recruiter email address to continue onboarding on CareerGap AI.`,
+      actionUrl: verifyUrl,
+    });
+  }
 
   const token = createSessionToken({ userId: user.id, email: user.email });
   const response = NextResponse.json(
@@ -115,9 +151,19 @@ export async function POST(request: Request) {
         email: user.email,
         name: user.name,
         role: user.role === "recruiter" ? "recruiter" : "candidate",
-        companyId: user.companyId ?? null,
+        companyId: null,
+        accountStatus: user.accountStatus,
+        ...(role === "recruiter" ? { phone: user.phone } : {}),
         skills: [] as string[],
       },
+      ...(role === "recruiter"
+        ? {
+            requiresEmailVerification: true,
+            ...(process.env.NODE_ENV !== "production" && verifyUrl
+              ? { devVerificationUrl: verifyUrl }
+              : {}),
+          }
+        : {}),
     },
     { status: 201 },
   );

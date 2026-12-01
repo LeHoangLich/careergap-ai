@@ -238,6 +238,24 @@ describe("/api/career-gap/history/[id] (PATCH & DELETE)", () => {
     );
     expect(patchRes.status).toBe(200);
 
+    // Sequential cumulative PATCH preserves all completed actions
+    const patchRes2 = await historyPatch(
+      new Request(`http://localhost:3000/api/career-gap/history/${id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: anonCookie,
+        },
+        body: JSON.stringify({ completedActions: ["0-1", "1-0"] }),
+      }),
+      { params: Promise.resolve({ id }) },
+    );
+    expect(patchRes2.status).toBe(200);
+    expect(await patchRes2.json()).toEqual({
+      id,
+      completedActions: ["0-1", "1-0"],
+    });
+
     const delRes = await historyDelete(
       new Request(`http://localhost:3000/api/career-gap/history/${id}`, {
         method: "DELETE",

@@ -14,6 +14,7 @@ export async function GET(request: Request) {
   const levelParam = searchParams.get("level");
 
   const records = await prisma.job.findMany({
+    where: { isActive: true, moderationStatus: "approved" },
     include: { company: true },
     orderBy: [{ isHot: "desc" }, { createdAt: "desc" }],
   });

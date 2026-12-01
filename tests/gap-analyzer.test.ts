@@ -456,6 +456,111 @@ describe("analyzeGapMock & analyzeCareerGap", () => {
       );
     });
   });
+
+  it("scores 0% with all required skills at candidateLevel 0 when CV is empty and currentSkills are unrelated to AI/MLOps", async () => {
+    await withAiEnv({}, async () => {
+      const result = await analyzeCareerGap({
+        targetRole: "AI & MLOps Engineer",
+        requiredSkills: ["AI", "MLOps", "PyTorch"],
+        cvText: "",
+        currentSkills: ["React", "Tailwind CSS"],
+        locale: "en",
+      });
+
+      expect(result.provider).toBe("mock");
+      expect(result.matchScore).toBe(0);
+      expect(result.matchedSkills).toEqual([]);
+      expect(result.weakSkills).toEqual([]);
+      expect(result.missingSkills).toEqual(["AI", "MLOps", "PyTorch"]);
+      expect(result.skillAssessments).toHaveLength(3);
+      expect(result.skillAssessments.every((s) => s.candidateLevel === 0)).toBe(
+        true,
+      );
+      expect(result.skillAssessments.every((s) => s.evidenceQuote === null)).toBe(
+        true,
+      );
+    });
+  });
+
+  it("locks skillAssessments to required skills and forces un-evidenced LLM candidateLevel > 0 to 0", async () => {
+    vi.mocked(generateObject).mockResolvedValueOnce({
+      object: {
+        skillAssessments: [
+          {
+            skill: "AI",
+            category: "must_have",
+            requiredLevel: 4,
+            candidateLevel: 2,
+            evidenceQuote: null,
+            estimatedGapHours: 12,
+          },
+          {
+            skill: "MLOps",
+            category: "must_have",
+            requiredLevel: 3,
+            candidateLevel: 1,
+            evidenceQuote: "Some fabricated quote not in CV",
+            estimatedGapHours: 12,
+          },
+          {
+            skill: "React", // unrelated skill not in requiredSkills
+            category: "must_have",
+            requiredLevel: 3,
+            candidateLevel: 5,
+            evidenceQuote: null,
+            estimatedGapHours: 0,
+          },
+          // PyTorch omitted by LLM -> should be synthesized with candidateLevel 0
+        ],
+        extractedCvSkills: [],
+        summary: "Missing core AI and MLOps experience.",
+        roadmap: [
+          {
+            phase: "Phase 1 (Weeks 1-4)",
+            title: "AI & MLOps Foundations",
+            priority: "High",
+            estimatedHours: 24,
+            skillsCovered: ["AI", "MLOps", "PyTorch"],
+            actionItems: ["Build and deploy a PyTorch model with MLOps pipelines"],
+            resources: [
+              {
+                title: "PyTorch Docs",
+                url: "https://pytorch.org/docs/stable/index.html",
+                type: "Docs",
+              },
+            ],
+          },
+        ],
+      },
+    } as never);
+
+    await withAiEnv({ GEMINI_API_KEY: "mocked-gemini-key" }, async () => {
+      const result = await analyzeCareerGap({
+        targetRole: "AI & MLOps Engineer",
+        requiredSkills: ["AI", "MLOps", "PyTorch"],
+        cvText: "",
+        currentSkills: ["React"],
+        locale: "en",
+      });
+
+      expect(result.provider).toBe("gemini");
+      expect(result.matchScore).toBe(0);
+      expect(result.matchedSkills).toEqual([]);
+      expect(result.weakSkills).toEqual([]);
+      expect(result.missingSkills).toEqual(["AI", "MLOps", "PyTorch"]);
+      expect(result.skillAssessments.map((s) => s.skill)).toEqual([
+        "AI",
+        "MLOps",
+        "PyTorch",
+      ]);
+      expect(result.skillAssessments.every((s) => s.candidateLevel === 0)).toBe(
+        true,
+      );
+      expect(result.skillAssessments.every((s) => s.evidenceQuote === null)).toBe(
+        true,
+      );
+    });
+  });
 });
 
 describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/history)", () => {

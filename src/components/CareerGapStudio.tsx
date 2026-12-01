@@ -30,6 +30,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { ApplyJobModal } from "@/components/ApplyJobModal";
 import type { GapAnalysisResult, RoadmapMilestone } from "@/lib/gap-analyzer";
 import type { SkillAssessment } from "@/lib/scoring-engine";
 import { formatDisplayDate, formatSalaryRange } from "@/lib/job-filters";
@@ -53,6 +54,7 @@ import {
   type RoadmapContext,
 } from "@/lib/roadmap-context";
 import { CHART } from "@/lib/chart-colors";
+import { computeGapDiff } from "@/lib/gap-diff";
 
 export { mergePendingCustomSkills };
 
@@ -358,6 +360,7 @@ export function CareerGapStudio({
   const [parsedCv, setParsedCv] = useState<ParsedCvProfile | null>(null);
   const [isParsingCv, setIsParsingCv] = useState<boolean>(false);
   const [cvParseError, setCvParseError] = useState<string | null>(null);
+  const [applyModalOpen, setApplyModalOpen] = useState<boolean>(false);
   const [roadmapContext, setRoadmapContext] = useState<RoadmapContext>(
     DEFAULT_ROADMAP_CONTEXT,
   );
@@ -381,9 +384,91 @@ export function CareerGapStudio({
   const [checkedActions, setCheckedActions] = useState<Record<string, boolean>>(
     {},
   );
+  const [compareAnalysisId, setCompareAnalysisId] = useState<string>("");
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const resultsTopRef = useRef<HTMLDivElement | null>(null);
+  const userEditedSkillsRef = useRef<boolean>(false);
+  const checkedActionsRef = useRef<Record<string, boolean>>({});
+  const saveQueueRef = useRef<Record<string, Promise<void>>>({});
+  const activeAnalysisIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    activeAnalysisIdRef.current = activeAnalysis?.id ?? null;
+  }, [activeAnalysis?.id]);
+
+  const syncCheckedActions = useCallback((next: Record<string, boolean>) => {
+    checkedActionsRef.current = next;
+    setCheckedActions(next);
+  }, []);
+
+  // Sync default skills from signed-in user profile on mount and window focus
+  useEffect(() => {
+    let active = true;
+
+    const syncProfileSkills = async () => {
+      if (userEditedSkillsRef.current) return;
+      try {
+        let skills: string[] | undefined;
+        const profileRes = await fetch("/api/profile", { cache: "no-store" });
+        if (profileRes.ok) {
+          const profileData = (await profileRes.json()) as {
+            user?: { skills?: string[] } | null;
+          };
+          skills = profileData?.user?.skills;
+        } else {
+          const demoRes = await fetch("/api/auth/demo", { cache: "no-store" });
+          if (demoRes.ok) {
+            const demoData = (await demoRes.json()) as {
+              user?: { skills?: string[] } | null;
+            };
+            skills = demoData?.user?.skills;
+          }
+        }
+
+        if (!active || userEditedSkillsRef.current || !Array.isArray(skills)) {
+          return;
+        }
+        setCurrentSkills(skills);
+      } catch {
+        // Ignore transient errors during profile skill sync
+      }
+    };
+
+    void syncProfileSkills();
+    window.addEventListener("focus", syncProfileSkills);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", syncProfileSkills);
+    };
+  }, []);
+
+  const compareCandidates = useMemo(
+    () =>
+      activeAnalysis
+        ? history.filter((item) => item.id !== activeAnalysis.id)
+        : [],
+    [history, activeAnalysis],
+  );
+
+  const selectedCompareRecord = useMemo(() => {
+    if (compareCandidates.length === 0 || !activeAnalysis) return null;
+    if (compareAnalysisId) {
+      const found = compareCandidates.find((c) => c.id === compareAnalysisId);
+      if (found) return found;
+    }
+    const activeRole = activeAnalysis.targetRole.trim().toLowerCase();
+    return (
+      compareCandidates.find(
+        (c) => c.targetRole.trim().toLowerCase() === activeRole,
+      ) ?? null
+    );
+  }, [compareCandidates, compareAnalysisId, activeAnalysis]);
+
+  const gapDiff = useMemo(() => {
+    if (!activeAnalysis || !selectedCompareRecord) return null;
+    return computeGapDiff(selectedCompareRecord, activeAnalysis);
+  }, [activeAnalysis, selectedCompareRecord]);
 
   // Sync pre-selected job when initialJobSlug prop changes via navigation
   useEffect(() => {
@@ -457,6 +542,7 @@ export function CareerGapStudio({
   const toggleSkill = (skill: string) => {
     const trimmed = skill.trim();
     if (!trimmed) return;
+    userEditedSkillsRef.current = true;
     setErrorMessage(null);
     setCurrentSkills((prev) => {
       const exists = prev.some(
@@ -480,6 +566,7 @@ export function CareerGapStudio({
       return;
     }
 
+    userEditedSkillsRef.current = true;
     setErrorMessage(null);
     setCurrentSkills(merged);
     setCustomSkillInput("");
@@ -505,9 +592,11 @@ export function CareerGapStudio({
         ? "Đã tải CV mẫu thành công! Nhấn “Phân tích Khoảng cách Kỹ năng” để xem kết quả ngay."
         : "Sample Developer CV loaded! Click “Analyze My Career Gap” to test immediately.",
     );
-    setCurrentSkills((prev) =>
-      prev.length > 0 ? prev : ["TypeScript", "React", "Docker"],
-    );
+    setCurrentSkills((prev) => {
+      if (prev.length > 0) return prev;
+      userEditedSkillsRef.current = true;
+      return ["TypeScript", "React", "Docker"];
+    });
   };
 
   const handleFileUpload = async (
@@ -716,6 +805,7 @@ export function CareerGapStudio({
 
   const handleApplyParsedCvSkills = () => {
     if (!parsedCv || parsedCv.skills.length === 0) return;
+    userEditedSkillsRef.current = true;
     setErrorMessage(null);
     setCurrentSkills((prev) =>
       mergePendingCustomSkills(prev, parsedCv.skills.join(", ")),
@@ -761,6 +851,7 @@ export function CareerGapStudio({
       customSkillInput,
     );
     if (customSkillInput.trim()) {
+      userEditedSkillsRef.current = true;
       setCurrentSkills(effectiveSkills);
       setCustomSkillInput("");
     }
@@ -837,7 +928,8 @@ export function CareerGapStudio({
       }
 
       setActiveAnalysis(data.analysis);
-      setCheckedActions(completedListToMap(data.analysis.completedActions));
+      setCompareAnalysisId("");
+      syncCheckedActions(completedListToMap(data.analysis.completedActions));
       void fetchHistory();
 
       if (
@@ -863,7 +955,8 @@ export function CareerGapStudio({
 
   const handleSelectHistoryItem = (item: StudioAnalysisRecord) => {
     setActiveAnalysis(item);
-    setCheckedActions(completedListToMap(item.completedActions));
+    setCompareAnalysisId("");
+    syncCheckedActions(completedListToMap(item.completedActions));
     setErrorMessage(null);
     if (resultsTopRef.current) {
       resultsTopRef.current.scrollIntoView({
@@ -873,48 +966,56 @@ export function CareerGapStudio({
     }
   };
 
-  const toggleActionItem = async (key: string) => {
+  const toggleActionItem = (key: string) => {
     if (!activeAnalysis) return;
-
-    const prevChecked = checkedActions;
-    const prevAnalysis = activeAnalysis;
-    const prevHistory = history;
+    const analysisId = activeAnalysis.id;
 
     const nextChecked = {
-      ...prevChecked,
-      [key]: !prevChecked[key],
+      ...checkedActionsRef.current,
+      [key]: !checkedActionsRef.current[key],
     };
     const nextList = checkedMapToList(nextChecked);
 
-    setCheckedActions(nextChecked);
-    setActiveAnalysis({ ...activeAnalysis, completedActions: nextList });
+    syncCheckedActions(nextChecked);
+    setActiveAnalysis((prev) =>
+      prev && prev.id === analysisId
+        ? { ...prev, completedActions: nextList }
+        : prev,
+    );
     setHistory((current) =>
       current.map((item) =>
-        item.id === activeAnalysis.id
+        item.id === analysisId
           ? { ...item, completedActions: nextList }
           : item,
       ),
     );
 
-    try {
-      const res = await fetch(`/api/career-gap/history/${activeAnalysis.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ completedActions: nextList }),
+    const prevQueue = saveQueueRef.current[analysisId] ?? Promise.resolve();
+    const nextQueue = prevQueue
+      .catch(() => {})
+      .then(async () => {
+        const latestList =
+          activeAnalysisIdRef.current === analysisId
+            ? checkedMapToList(checkedActionsRef.current)
+            : nextList;
+        const res = await fetch(`/api/career-gap/history/${analysisId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ completedActions: latestList }),
+        });
+        if (!res.ok) {
+          throw new Error("Failed to save progress");
+        }
+      })
+      .catch(() => {
+        setErrorMessage(
+          isVi
+            ? "Không thể lưu tiến độ lộ trình. Vui lòng thử lại."
+            : "Could not save roadmap progress. Please try again.",
+        );
       });
-      if (!res.ok) {
-        throw new Error("Failed to save progress");
-      }
-    } catch {
-      setCheckedActions(prevChecked);
-      setActiveAnalysis(prevAnalysis);
-      setHistory(prevHistory);
-      setErrorMessage(
-        isVi
-          ? "Không thể lưu tiến độ lộ trình. Vui lòng thử lại."
-          : "Could not save roadmap progress. Please try again.",
-      );
-    }
+
+    saveQueueRef.current[analysisId] = nextQueue;
   };
 
   const handleDeleteHistoryItem = async (id: string) => {
@@ -938,7 +1039,8 @@ export function CareerGapStudio({
       setHistory((prev) => prev.filter((item) => item.id !== id));
       if (activeAnalysis?.id === id) {
         setActiveAnalysis(null);
-        setCheckedActions({});
+        setCompareAnalysisId("");
+        syncCheckedActions({});
       }
     } catch {
       setErrorMessage(
@@ -1011,6 +1113,28 @@ export function CareerGapStudio({
   const ringOffset =
     ringCircumference - (clampedScore / 100) * ringCircumference;
   const scoreTheme = getScoreTheme(clampedScore);
+
+  const resolvedApplyJob = useMemo(() => {
+    if (!activeAnalysis?.jobId) return null;
+    const matched = jobs.find((item) => item.id === activeAnalysis.jobId);
+    if (matched) {
+      return {
+        id: matched.id,
+        slug: matched.slug,
+        title: matched.title,
+        companyName: matched.company.name,
+      };
+    }
+    if (activeAnalysis.job) {
+      return {
+        id: activeAnalysis.jobId,
+        slug: activeAnalysis.job.slug,
+        title: activeAnalysis.job.title,
+        companyName: activeAnalysis.job.company.name,
+      };
+    }
+    return null;
+  }, [activeAnalysis, jobs]);
 
   return (
     <div className="min-h-screen bg-surface pb-20">
@@ -1774,7 +1898,10 @@ export function CareerGapStudio({
                 {currentSkills.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setCurrentSkills([])}
+                    onClick={() => {
+                      userEditedSkillsRef.current = true;
+                      setCurrentSkills([]);
+                    }}
                     className="text-xs font-semibold text-muted hover:text-danger-ink"
                   >
                     {isVi
@@ -2210,10 +2337,110 @@ export function CareerGapStudio({
                             </span>
                           </span>
                         </div>
+
+                        {activeAnalysis && resolvedApplyJob && (
+                          <div className="mt-4 flex justify-center sm:justify-start">
+                            <button
+                              type="button"
+                              onClick={() => setApplyModalOpen(true)}
+                              className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-700"
+                            >
+                              <Briefcase className="h-3.5 w-3.5" />
+                              <span>{t.applications.applyWithAi}</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
                 </section>
+
+                {/* Before / After Progress Diff */}
+                {compareCandidates.length > 0 && (
+                  <section className="rounded-2xl border border-brand-200 bg-card p-5 shadow-2xs">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-bold text-ink">
+                          {isVi
+                            ? "So sánh Tiến bộ (Before / After)"
+                            : "Before / After Progress Diff"}
+                        </h3>
+                        {gapDiff && !gapDiff.sameRole && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                            {isVi
+                              ? "Khác vị trí mục tiêu"
+                              : "Different target role"}
+                          </span>
+                        )}
+                      </div>
+                      <select
+                        aria-label={isVi ? "So sánh với bản phân tích" : "Compare with analysis"}
+                        value={selectedCompareRecord?.id ?? ""}
+                        onChange={(e) => setCompareAnalysisId(e.target.value)}
+                        className="h-8 max-w-[260px] rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink"
+                      >
+                        {!selectedCompareRecord && (
+                          <option value="">
+                            {isVi
+                              ? "Chọn bản phân tích để so sánh..."
+                              : "Select snapshot to compare..."}
+                          </option>
+                        )}
+                        {compareCandidates.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.targetRole} ({item.matchScore}% ·{" "}
+                            {formatDisplayDate(item.createdAt, locale)})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {gapDiff && selectedCompareRecord ? (
+                      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
+                        <span
+                          className={`rounded-full px-3 py-1 font-bold ${
+                            gapDiff.scoreDelta > 0
+                              ? "bg-emerald-50 text-emerald-700"
+                              : gapDiff.scoreDelta < 0
+                                ? "bg-rose-50 text-rose-700"
+                                : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {isVi ? "Độ khớp:" : "Match:"}{" "}
+                          {gapDiff.scoreDelta > 0
+                            ? `+${gapDiff.scoreDelta}%`
+                            : `${gapDiff.scoreDelta}%`}
+                        </span>
+                        {gapDiff.gapHoursDelta !== null && (
+                          <span className="rounded-full bg-brand-50 px-3 py-1 font-bold text-brand-700">
+                            {isVi ? "Giờ gap:" : "Gap hours:"}{" "}
+                            {gapDiff.gapHoursDelta > 0
+                              ? `+${gapDiff.gapHoursDelta}h`
+                              : `${gapDiff.gapHoursDelta}h`}
+                          </span>
+                        )}
+                        {gapDiff.newlyMatchedSkills.length > 0 && (
+                          <span className="text-emerald-700">
+                            <strong>{isVi ? "Mới đạt:" : "Newly matched:"}</strong>{" "}
+                            {gapDiff.newlyMatchedSkills.join(", ")}
+                          </span>
+                        )}
+                        {gapDiff.resolvedMissingSkills.length > 0 && (
+                          <span className="text-brand-700">
+                            <strong>{isVi ? "Đã bù đắp:" : "Gaps closed:"}</strong>{" "}
+                            {gapDiff.resolvedMissingSkills.join(", ")}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="mt-2.5 text-xs text-muted">
+                        {isVi
+                          ? "Chưa có bản phân tích cùng vị trí để tự động so sánh. Chọn một bản từ danh sách nếu muốn so sánh chéo."
+                          : "No previous snapshot for this role yet. Select one from the dropdown to compare anyway."}
+                      </p>
+                    )}
+                  </section>
+                )}
 
                 {/* 2. Skill Gap Matrix */}
                 <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -2789,6 +3016,17 @@ export function CareerGapStudio({
           </div>
         </div>
       </div>
+
+      {activeAnalysis && resolvedApplyJob && (
+        <ApplyJobModal
+          isOpen={applyModalOpen}
+          onClose={() => setApplyModalOpen(false)}
+          job={resolvedApplyJob}
+          initialCvText={activeAnalysis.cvText || cvText}
+          initialAnalysisId={activeAnalysis.id}
+          initialMatchScore={activeAnalysis.matchScore}
+        />
+      )}
     </div>
   );
 }

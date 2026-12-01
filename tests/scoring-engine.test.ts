@@ -194,4 +194,44 @@ describe("computeDeterministicScore", () => {
     // weights: C#(1.0 * 3/5 = 0.6) + .NET(1.0 * 1.0 = 1.0) + C++(0.4 * 0 = 0) = 1.6 / 2.4 = 66.67 -> 67
     expect(result.matchScore).toBe(67);
   });
+
+  it("forces 0% match and clears evidence when all AI/MLOps assessments have candidateLevel 0", () => {
+    const result = computeDeterministicScore([
+      {
+        skill: "AI",
+        category: "must_have",
+        requiredLevel: 4,
+        candidateLevel: 0,
+        evidenceQuote: "Hallucinated quote",
+        estimatedGapHours: 24,
+      },
+      {
+        skill: "MLOps",
+        category: "must_have",
+        requiredLevel: 3,
+        candidateLevel: 0,
+        evidenceQuote: null,
+        estimatedGapHours: 18,
+      },
+      {
+        skill: "PyTorch",
+        category: "nice_to_have",
+        requiredLevel: 3,
+        candidateLevel: 0,
+        evidenceQuote: null,
+        estimatedGapHours: 18,
+      },
+    ]);
+
+    expect(result.matchScore).toBe(0);
+    expect(result.matchedSkills).toEqual([]);
+    expect(result.weakSkills).toEqual([]);
+    expect(result.missingSkills).toEqual(["AI", "MLOps", "PyTorch"]);
+    expect(result.skillAssessments.every((a) => a.candidateLevel === 0)).toBe(
+      true,
+    );
+    expect(result.skillAssessments.every((a) => a.evidenceQuote === null)).toBe(
+      true,
+    );
+  });
 });

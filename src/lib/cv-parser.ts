@@ -188,9 +188,21 @@ function extractSingleDateRange(line: string): {
   return { period, remainder };
 }
 
+const ACTION_VERB_PREFIX_RE =
+  /^(?:architected|built|developed|designed|implemented|led|managed|created|engineered|optimized|maintained|delivered|spearheaded|improved|reduced|scaled|xây\s+dựng|phát\s+triển|thiết\s+kế|triển\s+khai|tối\s+ưu)(?![\p{L}\p{N}_])/iu;
+
+function looksLikeActionDescription(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (ACTION_VERB_PREFIX_RE.test(trimmed)) return true;
+  if (/\.\s*$/.test(trimmed)) return true;
+  const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
+  return wordCount > 5;
+}
+
 function parseRoleAndCompany(text: string): { role: string; company: string } {
-  const separators = [/\s*\|\s*/, /\s*@\s*/, /\s+(?:at|tại)\s+/i, /\s+[-–—]\s+/];
-  for (const sep of separators) {
+  const namedSeparators = [/\s*\|\s*/, /\s*@\s*/, /\s+(?:at|tại)\s+/i];
+  for (const sep of namedSeparators) {
     const parts = text.split(sep).map((p) => p.trim()).filter(Boolean);
     if (parts.length >= 2) {
       return {
@@ -199,6 +211,22 @@ function parseRoleAndCompany(text: string): { role: string; company: string } {
       };
     }
   }
+
+  const dashParts = text
+    .split(/\s+[-–—]\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (dashParts.length >= 2) {
+    const rhs = dashParts.slice(1).join(" - ");
+    if (looksLikeActionDescription(rhs)) {
+      return { role: dashParts[0], company: "" };
+    }
+    return {
+      role: dashParts[0],
+      company: rhs,
+    };
+  }
+
   return { role: text.trim(), company: "" };
 }
 
@@ -244,12 +272,23 @@ function parseSections(cvText: string): {
 
       if (looksLikeNewEntry) {
         if (experiences.length >= 6) continue;
-        const { role, company } = parseRoleAndCompany(remainder || stripped);
+        const target = remainder || stripped;
+        const { role, company } = parseRoleAndCompany(target);
+        const highlights: string[] = [];
+        if (!company) {
+          const dashParts = target
+            .split(/\s+[-–—]\s+/)
+            .map((p) => p.trim())
+            .filter(Boolean);
+          if (dashParts.length >= 2 && dashParts[0] === role) {
+            highlights.push(dashParts.slice(1).join(" - "));
+          }
+        }
         experiences.push({
           role: role || "Software Engineer",
           company,
           period,
-          highlights: [],
+          highlights,
         });
       } else {
         const current = experiences[experiences.length - 1];
@@ -391,7 +430,7 @@ function buildCvLlmPrompt(cvText: string, locale: Locale): string {
     "- candidateName: candidate full name if present, otherwise null.",
     "- totalYearsExperience: numeric years of professional experience from 0 to 40 (rounded to 1 decimal max).",
     "- skills: canonical technical skills found across the CV.",
-    "- experiences: up to 6 work experience entries with role, company, period, and concise highlights.",
+    "- experiences: up to 6 work experience entries with role, company, period, and concise highlights. Put only the employer/organization name in company (empty string if omitted); never put action descriptions or bullet summaries in company.",
     "- projects: up to 6 notable projects with name, techStack (canonical skills used), and summary.",
     `Candidate CV:\n${cvText.trim()}`,
   ].join("\n\n");

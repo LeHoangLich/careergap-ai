@@ -12,8 +12,9 @@ import { prisma } from "@/lib/db";
 import { ANON_SESSION_COOKIE, AUTH_COOKIE } from "@/lib/i18n";
 import { POST as registerPost } from "@/app/api/auth/register/route";
 import { POST as loginPost } from "@/app/api/auth/login/route";
+import { POST as verifyEmailPost } from "@/app/api/auth/verify-email/route";
 import { GET as demoAuthGet } from "@/app/api/auth/demo/route";
-import { isDemoAuthEnabled, requireRecruiter } from "@/lib/auth-cookie";
+import { isDemoAuthEnabled, requireAdmin, requireRecruiter } from "@/lib/auth-cookie";
 
 const TEST_EMAIL_DOMAIN = "@auth-test.careergapai.local";
 const createdEmails: string[] = [];
@@ -219,49 +220,86 @@ describe("/api/auth/register & /api/auth/login", () => {
     expect(sessionBody.user?.email).toBe(email);
   });
 
-  it("registers recruiter with valid companyId, rejects missing/unknown companyId, and merges anon history on register & login", async () => {
-    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
-    const company = await prisma.company.create({
+  it("preserves role='admin' and adminTier in POST /api/auth/login response", async () => {
+    const email = `admin-login-${Date.now()}${TEST_EMAIL_DOMAIN}`;
+    createdEmails.push(email);
+
+    await prisma.user.create({
       data: {
-        slug: `register-test-co-${suffix}`,
-        name: "Register Test Co",
-        logoText: "RT",
-        city: "Ha Noi",
-        industry: "Software",
-        companySize: "50-100",
-        description: "Test company for recruiter registration",
+        email,
+        name: "Admin Login Tester",
+        role: "admin",
+        adminTier: "moderator",
+        accountStatus: "active",
+        passwordHash: hashPassword("AdminSecret99!"),
+        skills: "[]",
       },
     });
-    createdCompanyIds.push(company.id);
 
-    const missingCompanyRes = await registerPost(
+    const loginRes = await loginPost(
+      new Request("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password: "AdminSecret99!" }),
+      }),
+    );
+    expect(loginRes.status).toBe(200);
+    const loginBody = (await loginRes.json()) as {
+      user: { role: string; adminTier: string | null };
+    };
+    expect(loginBody.user.role).toBe("admin");
+    expect(loginBody.user.adminTier).toBe("moderator");
+  });
+
+  it("registers recruiter with phone + strong password, rejects weak password or invalid phone, verifies email token, and blocks suspended login", async () => {
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
+
+    // Weak password (missing uppercase and digit)
+    const weakPassRes = await registerPost(
       new Request("http://localhost:3000/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: "Recruiter Missing Co",
-          email: `rec-missing-${suffix}${TEST_EMAIL_DOMAIN}`,
+          name: "Weak Pass Recruiter",
+          email: `rec-weak-${suffix}${TEST_EMAIL_DOMAIN}`,
+          password: "weakpassword",
+          role: "recruiter",
+          phone: "+84 912 345 678",
+        }),
+      }),
+    );
+    expect(weakPassRes.status).toBe(400);
+
+    // Missing phone
+    const missingPhoneRes = await registerPost(
+      new Request("http://localhost:3000/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Missing Phone Recruiter",
+          email: `rec-nophone-${suffix}${TEST_EMAIL_DOMAIN}`,
           password: "SecurePassword123!",
           role: "recruiter",
         }),
       }),
     );
-    expect(missingCompanyRes.status).toBe(400);
+    expect(missingPhoneRes.status).toBe(400);
 
-    const unknownCompanyRes = await registerPost(
+    // Invalid phone
+    const invalidPhoneRes = await registerPost(
       new Request("http://localhost:3000/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: "Recruiter Unknown Co",
-          email: `rec-unknown-${suffix}${TEST_EMAIL_DOMAIN}`,
+          name: "Bad Phone Recruiter",
+          email: `rec-badphone-${suffix}${TEST_EMAIL_DOMAIN}`,
           password: "SecurePassword123!",
           role: "recruiter",
-          companyId: "non-existent-company-id",
+          phone: "abc",
         }),
       }),
     );
-    expect(unknownCompanyRes.status).toBe(400);
+    expect(invalidPhoneRes.status).toBe(400);
 
     const otherUserEmail = `other-owner-${suffix}${TEST_EMAIL_DOMAIN}`;
     createdEmails.push(otherUserEmail);
@@ -308,16 +346,29 @@ describe("/api/auth/register & /api/auth/login", () => {
           email: recruiterEmail,
           password: "SecurePassword123!",
           role: "recruiter",
-          companyId: company.id,
+          phone: "+84 912 345 678",
+          companyId: "ignored-client-company-id",
         }),
       }),
     );
     expect(registerRes.status).toBe(201);
     const registerBody = (await registerRes.json()) as {
-      user: { id: string; role: string; companyId: string | null };
+      user: {
+        id: string;
+        role: string;
+        companyId: string | null;
+        accountStatus: string;
+        phone: string | null;
+      };
+      requiresEmailVerification?: boolean;
+      devVerificationUrl?: string;
     };
     expect(registerBody.user.role).toBe("recruiter");
-    expect(registerBody.user.companyId).toBe(company.id);
+    expect(registerBody.user.companyId).toBeNull();
+    expect(registerBody.user.accountStatus).toBe("registered");
+    expect(registerBody.user.phone).toBe("+84 912 345 678");
+    expect(registerBody.requiresEmailVerification).toBe(true);
+    expect(registerBody.devVerificationUrl).toContain("/verify-email?token=");
 
     const mergedAfterRegister = await prisma.careerGapAnalysis.findUnique({
       where: { id: anonAnalysisForRegister.id },
@@ -330,6 +381,52 @@ describe("/api/auth/register & /api/auth/login", () => {
       select: { userId: true },
     });
     expect(untouchedOther?.userId).toBe(otherUser.id);
+
+    // Invalid verification token -> 400
+    const badVerifyRes = await verifyEmailPost(
+      new Request("http://localhost:3000/api/auth/verify-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: "invalid-token-123" }),
+      }),
+    );
+    expect(badVerifyRes.status).toBe(400);
+
+    // Valid verification token -> 200 & transitions to email_verified
+    const rawToken = new URL(registerBody.devVerificationUrl!).searchParams.get("token")!;
+    const okVerifyRes = await verifyEmailPost(
+      new Request("http://localhost:3000/api/auth/verify-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: rawToken }),
+      }),
+    );
+    expect(okVerifyRes.status).toBe(200);
+    const okVerifyBody = (await okVerifyRes.json()) as {
+      ok: boolean;
+      email: string;
+      accountStatus: string;
+    };
+    expect(okVerifyBody.ok).toBe(true);
+    expect(okVerifyBody.email).toBe(recruiterEmail);
+    expect(okVerifyBody.accountStatus).toBe("email_verified");
+
+    const verifiedUser = await prisma.user.findUnique({
+      where: { id: registerBody.user.id },
+      select: { accountStatus: true, emailVerifyTokenHash: true },
+    });
+    expect(verifiedUser?.accountStatus).toBe("email_verified");
+    expect(verifiedUser?.emailVerifyTokenHash).toBeNull();
+
+    // Reusing consumed token -> 400
+    const reuseVerifyRes = await verifyEmailPost(
+      new Request("http://localhost:3000/api/auth/verify-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: rawToken }),
+      }),
+    );
+    expect(reuseVerifyRes.status).toBe(400);
 
     const anonSessionForLogin = randomUUID();
     const anonAnalysisForLogin = await prisma.careerGapAnalysis.create({
@@ -358,16 +455,48 @@ describe("/api/auth/register & /api/auth/login", () => {
     );
     expect(loginRes.status).toBe(200);
     const loginBody = (await loginRes.json()) as {
-      user: { id: string; role: string; companyId: string | null };
+      user: {
+        id: string;
+        role: string;
+        companyId: string | null;
+        accountStatus: string;
+        phone: string | null;
+      };
     };
     expect(loginBody.user.role).toBe("recruiter");
-    expect(loginBody.user.companyId).toBe(company.id);
+    expect(loginBody.user.companyId).toBeNull();
+    expect(loginBody.user.accountStatus).toBe("email_verified");
+    expect(loginBody.user.phone).toBe("+84 912 345 678");
 
     const mergedAfterLogin = await prisma.careerGapAnalysis.findUnique({
       where: { id: anonAnalysisForLogin.id },
       select: { userId: true },
     });
     expect(mergedAfterLogin?.userId).toBe(loginBody.user.id);
+
+    // Suspended user login -> 403
+    const suspendedEmail = `suspended-${suffix}${TEST_EMAIL_DOMAIN}`;
+    createdEmails.push(suspendedEmail);
+    await prisma.user.create({
+      data: {
+        email: suspendedEmail,
+        name: "Suspended User",
+        passwordHash: hashPassword("SecurePassword123!"),
+        role: "recruiter",
+        accountStatus: "suspended",
+      },
+    });
+    const suspendedLoginRes = await loginPost(
+      new Request("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: suspendedEmail,
+          password: "SecurePassword123!",
+        }),
+      }),
+    );
+    expect(suspendedLoginRes.status).toBe(403);
   });
 });
 
@@ -449,6 +578,132 @@ describe("requireRecruiter and isDemoAuthEnabled", () => {
     if ("user" in okResult) {
       expect(okResult.user.role).toBe("recruiter");
       expect(okResult.user.companyId).toBe(company.id);
+    }
+  });
+
+  it("rejects suspended and registered recruiters in requireRecruiter with 403", async () => {
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
+    const company = await prisma.company.create({
+      data: {
+        slug: `status-test-company-${suffix}`,
+        name: "Status Test Company",
+        logoText: "ST",
+        city: "Ho Chi Minh",
+        industry: "Software",
+        companySize: "50-100",
+        description: "Test company for recruiter status guard",
+      },
+    });
+    createdCompanyIds.push(company.id);
+
+    const suspendedEmail = `rec-suspended-${suffix}${TEST_EMAIL_DOMAIN}`;
+    const registeredEmail = `rec-registered-${suffix}${TEST_EMAIL_DOMAIN}`;
+    createdEmails.push(suspendedEmail, registeredEmail);
+
+    const suspendedRecruiter = await prisma.user.create({
+      data: {
+        email: suspendedEmail,
+        name: "Suspended Recruiter",
+        role: "recruiter",
+        accountStatus: "suspended",
+        companyId: company.id,
+      },
+    });
+    const registeredRecruiter = await prisma.user.create({
+      data: {
+        email: registeredEmail,
+        name: "Registered Recruiter",
+        role: "recruiter",
+        accountStatus: "registered",
+        companyId: company.id,
+      },
+    });
+
+    const suspendedToken = createSessionToken({
+      userId: suspendedRecruiter.id,
+      email: suspendedRecruiter.email,
+    });
+    const suspendedResult = await requireRecruiter(
+      new Request("http://localhost:3000/api/recruiter/jobs", {
+        headers: { Cookie: `${AUTH_COOKIE}=${suspendedToken}` },
+      }),
+    );
+    expect("response" in suspendedResult).toBe(true);
+    if ("response" in suspendedResult) {
+      expect(suspendedResult.response.status).toBe(403);
+    }
+
+    const registeredToken = createSessionToken({
+      userId: registeredRecruiter.id,
+      email: registeredRecruiter.email,
+    });
+    const registeredResult = await requireRecruiter(
+      new Request("http://localhost:3000/api/recruiter/jobs", {
+        headers: { Cookie: `${AUTH_COOKIE}=${registeredToken}` },
+      }),
+    );
+    expect("response" in registeredResult).toBe(true);
+    if ("response" in registeredResult) {
+      expect(registeredResult.response.status).toBe(403);
+    }
+  });
+
+  it("enforces requireAdmin (401 unauthenticated, 403 candidate/recruiter, ok for admin)", async () => {
+    const unauthResult = await requireAdmin(
+      new Request("http://localhost:3000/api/admin/companies"),
+    );
+    expect("response" in unauthResult).toBe(true);
+    if ("response" in unauthResult) {
+      expect(unauthResult.response.status).toBe(401);
+    }
+
+    const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
+    const candidateEmail = `admin-cand-${suffix}${TEST_EMAIL_DOMAIN}`;
+    const recruiterEmail = `admin-rec-${suffix}${TEST_EMAIL_DOMAIN}`;
+    const adminEmail = `admin-user-${suffix}${TEST_EMAIL_DOMAIN}`;
+    createdEmails.push(candidateEmail, recruiterEmail, adminEmail);
+
+    const [candidate, recruiter, admin] = await Promise.all([
+      prisma.user.create({
+        data: { email: candidateEmail, name: "Cand", role: "candidate" },
+      }),
+      prisma.user.create({
+        data: { email: recruiterEmail, name: "Rec", role: "recruiter" },
+      }),
+      prisma.user.create({
+        data: { email: adminEmail, name: "Admin", role: "admin" },
+      }),
+    ]);
+
+    for (const nonAdmin of [candidate, recruiter]) {
+      const token = createSessionToken({
+        userId: nonAdmin.id,
+        email: nonAdmin.email,
+      });
+      const res = await requireAdmin(
+        new Request("http://localhost:3000/api/admin/companies", {
+          headers: { Cookie: `${AUTH_COOKIE}=${token}` },
+        }),
+      );
+      expect("response" in res).toBe(true);
+      if ("response" in res) {
+        expect(res.response.status).toBe(403);
+      }
+    }
+
+    const adminToken = createSessionToken({
+      userId: admin.id,
+      email: admin.email,
+    });
+    const adminResult = await requireAdmin(
+      new Request("http://localhost:3000/api/admin/companies", {
+        headers: { Cookie: `${AUTH_COOKIE}=${adminToken}` },
+      }),
+    );
+    expect("user" in adminResult).toBe(true);
+    if ("user" in adminResult) {
+      expect(adminResult.user.role).toBe("admin");
+      expect(adminResult.user.id).toBe(admin.id);
     }
   });
 

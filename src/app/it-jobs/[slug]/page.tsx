@@ -20,6 +20,8 @@ import {
   Users,
 } from "lucide-react";
 import { parseJsonArray, prisma } from "@/lib/db";
+import { JobApplyButton } from "@/components/JobApplyButton";
+import { ReportJobButton } from "@/components/ReportJobButton";
 import { dictionary, LOCALE_COOKIE, parseLocaleCookie } from "@/lib/i18n";
 import { formatDisplayDate, formatSalaryRange } from "@/lib/job-filters";
 import { buildJobSearchUrl } from "@/lib/seo-query";
@@ -39,7 +41,7 @@ export async function generateMetadata({
     include: { company: true },
   });
 
-  if (!job) {
+  if (!job || job.moderationStatus !== "approved") {
     return {
       title: "Job Not Found | CareerGap AI",
     };
@@ -62,7 +64,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
     include: { company: true },
   });
 
-  if (!job) {
+  if (!job || job.moderationStatus !== "approved") {
     notFound();
   }
 
@@ -162,6 +164,16 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
             </div>
 
             <div className="flex shrink-0 flex-wrap gap-3">
+              <JobApplyButton
+                job={{
+                  id: job.id,
+                  slug: job.slug,
+                  title: job.title,
+                  companyName: job.company.name,
+                }}
+                isActive={job.isActive}
+              />
+              <ReportJobButton slug={job.slug} isVi={isVi} />
               <Link
                 href={`/career-gap?job=${encodeURIComponent(job.slug)}`}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg transition-colors hover:bg-emerald-400"

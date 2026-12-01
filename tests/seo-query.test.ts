@@ -118,6 +118,9 @@ describe("i18n utilities and bilingual dictionary", () => {
         "careerGap",
         "companies",
         "blog",
+        "myApplications",
+        "recruiterPortal",
+        "adminPanel",
         "signIn",
         "signOut",
         "demoLogin",
@@ -161,12 +164,18 @@ describe("i18n utilities and bilingual dictionary", () => {
         "thankYou",
       ]);
 
-      for (const section of Object.values(t) as Array<Record<string, string>>) {
-        for (const value of Object.values(section)) {
-          expect(typeof value).toBe("string");
-          expect(value.trim().length).toBeGreaterThan(0);
+      const assertNonEmptyStrings = (node: unknown) => {
+        if (typeof node === "string") {
+          expect(node.trim().length).toBeGreaterThan(0);
+          return;
         }
-      }
+        expect(node && typeof node === "object").toBe(true);
+        for (const value of Object.values(node as Record<string, unknown>)) {
+          assertNonEmptyStrings(value);
+        }
+      };
+
+      assertNonEmptyStrings(t);
     }
   });
 });

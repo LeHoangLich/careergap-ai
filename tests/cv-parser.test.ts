@@ -106,6 +106,35 @@ describe("parseCvMock", () => {
     );
     expect(parsed.summary).toContain("3.5");
   });
+
+  it("does not treat action-verb or sentence clauses after a dash as company and preserves them in highlights", () => {
+    const cvText = `
+      Experience
+      • Senior Full-Stack Engineer — Architected customer-facing portals with Next.js and TypeScript.
+      Backend Engineer - Xây dựng hệ thống microservice hiệu năng cao
+      Platform Engineer — Acme Corp (01/2023 - Present)
+    `;
+
+    const parsed = parseCvMock(cvText, "en");
+
+    expect(parsed.experiences.length).toBe(3);
+
+    expect(parsed.experiences[0].role).toBe("Senior Full-Stack Engineer");
+    expect(parsed.experiences[0].company).toBe("");
+    expect(parsed.experiences[0].highlights).toEqual([
+      "Architected customer-facing portals with Next.js and TypeScript.",
+    ]);
+
+    expect(parsed.experiences[1].role).toBe("Backend Engineer");
+    expect(parsed.experiences[1].company).toBe("");
+    expect(parsed.experiences[1].highlights).toEqual([
+      "Xây dựng hệ thống microservice hiệu năng cao",
+    ]);
+
+    expect(parsed.experiences[2].role).toBe("Platform Engineer");
+    expect(parsed.experiences[2].company).toBe("Acme Corp");
+    expect(parsed.experiences[2].period).toBe("01/2023 - Present");
+  });
 });
 
 describe("formatParsedCvForPrompt", () => {

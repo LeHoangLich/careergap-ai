@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { hashPassword } from "@/lib/auth";
 import { DEFAULT_SKILL_RUBRICS } from "@/lib/rubric";
 import { formatCitySlug, formatSeoQuery } from "@/lib/seo-query";
 
@@ -51,6 +52,8 @@ interface ArticleSeed {
   titleVi: string;
   excerpt: string;
   excerptVi: string;
+  content: string;
+  contentVi: string;
   category: string;
   readTimeMinutes: number;
   featured: boolean;
@@ -627,6 +630,10 @@ const ARTICLES: ArticleSeed[] = [
       "A practical roadmap from CRUD web development to production LLM orchestration, RAG evaluation, and AI-augmented engineering workflows.",
     excerptVi:
       "Hướng dẫn thực chiến chuyển dịch từ phát triển web truyền thống sang xây dựng hệ thống LLM, đánh giá RAG và quy trình kỹ thuật tích hợp AI.",
+    content:
+      "Most mid-level web engineers in Vietnam already possess the hardest prerequisite for AI engineering: building reliable APIs, data pipelines, and observable production services.\n\nPhase 1 (Weeks 1-4): Master structured LLM outputs with Zod schemas, deterministic scoring, streaming responses, and fallback providers so AI features never fail silently.\n\nPhase 2 (Weeks 5-8): Implement Retrieval-Augmented Generation (RAG) with pgvector or managed vector stores, chunking strategies, and automated evaluation suites that catch hallucinations before deployment.\n\nPhase 3 (Weeks 9-12): Ship an end-to-end production AI feature with latency tracking, token budgets, and rate limiting. Quantify your impact on your CV to unlock Senior AI-ready roles.",
+    contentVi:
+      "Phần lớn lập trình viên web tại Việt Nam đã có sẵn nền tảng quan trọng nhất cho kỹ thuật AI: thiết kế API ổn định, xử lý dữ liệu và giám sát hệ thống production.\n\nGiai đoạn 1 (Tuần 1-4): Làm chủ đầu ra có cấu trúc (Structured Output) với Zod, cơ chế streaming và fallback nhiều provider để tính năng AI luôn vận hành ổn định.\n\nGiai đoạn 2 (Tuần 5-8): Triển khai RAG với cơ sở dữ liệu vector, tối ưu chiến lược chia nhỏ tài liệu và xây dựng bộ kiểm thử đánh giá độ chính xác.\n\nGiai đoạn 3 (Tuần 9-12): Đưa một sản phẩm AI hoàn chỉnh lên môi trường thật có đo lường độ trễ, giới hạn chi phí token và rate limit, sau đó lượng hóa kết quả vào CV.",
     category: "AI Career Gap",
     readTimeMinutes: 7,
     featured: true,
@@ -640,6 +647,10 @@ const ARTICLES: ArticleSeed[] = [
       "Benchmark USD compensation ranges across Ho Chi Minh City, Ha Noi, Da Nang, and Remote roles—and see which skill combinations unlock senior offers.",
     excerptVi:
       "Phân tích mức lương USD tại TP.HCM, Hà Nội, Đà Nẵng và làm việc từ xa, cùng tổ hợp kỹ năng giúp ứng viên bứt phá lên vị trí Senior.",
+    content:
+      "Compensation in Vietnam's 2026 IT market increasingly rewards engineers who pair core language mastery (TypeScript, Java, Go, C#) with cloud infrastructure and AI integration.\n\nAcross Ho Chi Minh City and Ha Noi R&D hubs, Mid-Senior engineers averaging $1,800-$3,000 USD often bridge the gap to $3,200+ Senior bands by demonstrating distributed systems ownership, PostgreSQL query tuning, and CI/CD automation.\n\nRemote and hybrid global product teams also place a premium on clear technical writing, automated testing culture, and pragmatic architectural trade-offs.",
+    contentVi:
+      "Thị trường IT Việt Nam năm 2026 trả mức đãi ngộ vượt trội cho các kỹ sư kết hợp vững chuyên môn ngôn ngữ (TypeScript, Java, Go, C#) với hạ tầng Cloud và tích hợp AI.\n\nTại các trung tâm R&D ở TP.HCM và Hà Nội, nhóm Mid-Senior ($1,800-$3,000) thường bứt phá lên ngưỡng Senior ($3,200+) nhờ chứng minh được năng lực làm chủ hệ thống phân tán, tối ưu PostgreSQL và tự động hóa CI/CD.\n\nCác đội ngũ sản phẩm toàn cầu làm việc Hybrid/Remote cũng đánh giá rất cao tư duy viết tài liệu kỹ thuật rõ ràng và văn hóa kiểm thử tự động.",
     category: "Salary Report",
     readTimeMinutes: 9,
     featured: true,
@@ -653,6 +664,10 @@ const ARTICLES: ArticleSeed[] = [
       "Master back-of-the-envelope capacity planning, PostgreSQL partitioning, idempotent queues, and graceful degradation in technical interviews.",
     excerptVi:
       "Làm chủ bài toán ước lượng tải, phân mảnh PostgreSQL, hàng đợi bất biến và thiết kế chịu lỗi trong các vòng phỏng vấn kiến trúc hệ thống.",
+    content:
+      "System design interviews evaluate how you reason under constraints, not how many buzzwords you can list. Start every design by clarifying QPS, read/write ratios, and data retention.\n\nFocus on three pillars: (1) Storage & indexing decisions (why B-tree vs composite indexes, when to cache with Redis); (2) Asynchronous reliability (idempotency keys, dead-letter queues, retry backoff); and (3) Observability (SLIs, p95 latency budgets, and circuit breakers).",
+    contentVi:
+      "Phỏng vấn System Design đánh giá cách bạn ra quyết định trước các ràng buộc thực tế thay vì liệt kê công nghệ. Hãy luôn bắt đầu bằng việc làm rõ QPS, tỷ lệ đọc/ghi và mức độ nhất quán dữ liệu.\n\nTập trung vào 3 trụ cột: (1) Thiết kế lưu trữ & index PostgreSQL hợp lý; (2) Độ tin cậy bất đồng bộ với idempotency key và hàng đợi; (3) Khả năng quan sát hệ thống qua p95 latency và circuit breaker.",
     category: "System Design",
     readTimeMinutes: 6,
     featured: false,
@@ -666,6 +681,10 @@ const ARTICLES: ArticleSeed[] = [
       "Why Kubernetes scheduling, OpenTelemetry tracing, IAM least-privilege security, and FinOps awareness separate senior engineers from the crowd.",
     excerptVi:
       "Vì sao quản trị Kubernetes, OpenTelemetry, bảo mật phân quyền tối thiểu và tối ưu chi phí Cloud là thước đo phân loại kỹ sư cấp cao.",
+    content:
+      "Running a Dockerfile locally is table stakes. Production readiness means knowing how Kubernetes handles liveness/readiness probes, horizontal pod autoscaling, and zero-downtime rolling updates.\n\nTop engineering teams also expect least-privilege IAM roles, centralized structured logging, distributed tracing, and proactive cloud cost monitoring.",
+    contentVi:
+      "Chạy được Docker ở máy cá nhân mới chỉ là điểm khởi đầu. Chuẩn production đòi hỏi bạn hiểu rõ liveness/readiness probes, autoscaling trên Kubernetes và triển khai không gián đoạn.\n\nCác doanh nghiệp lớn còn yêu cầu phân quyền IAM tối thiểu, log tập trung, distributed tracing và kiểm soát chi phí hạ tầng Cloud hiệu quả.",
     category: "Cloud & SRE",
     readTimeMinutes: 5,
     featured: false,
@@ -679,6 +698,10 @@ const ARTICLES: ArticleSeed[] = [
       "Explore how global R&D centers in Vietnam combine .NET 8, native AOT, cloud security, and high-throughput SQL for mission-critical systems.",
     excerptVi:
       "Khám phá cách các trung tâm R&D toàn cầu tại Việt Nam kết hợp .NET 8, bảo mật đám mây và tối ưu SQL cho các hệ thống trọng yếu.",
+    content:
+      "Enterprise fintech and telecom R&D centers in Vietnam rely heavily on modern .NET 8 for low-latency transaction processing and strict type safety.\n\nKey differentiators include mastering async/await concurrency, Entity Framework Core query optimization vs Dapper, gRPC service-to-service communication, and containerizing .NET services on Linux.",
+    contentVi:
+      "Các trung tâm R&D tài chính và viễn thông tại Việt Nam tin dùng .NET 8 nhờ hiệu năng cao và độ an toàn kiểu dữ liệu chặt chẽ.\n\nĐiểm cộng lớn khi ứng tuyển là khả năng tối ưu bất đồng bộ async/await, tuning truy vấn SQL/EF Core, giao tiếp gRPC và đóng gói container .NET trên Linux.",
     category: "Backend Engineering",
     readTimeMinutes: 6,
     featured: false,
@@ -692,6 +715,10 @@ const ARTICLES: ArticleSeed[] = [
       "Replace generic buzzwords with measurable latency wins, throughput metrics, and architectural ownership so hiring teams see your true level.",
     excerptVi:
       "Thay thế các từ khóa chung chung bằng số liệu tối ưu độ trễ, thông lượng và phạm vi làm chủ kiến trúc để chinh phục nhà tuyển dụng.",
+    content:
+      "Both human recruiters and AI skill-gap analyzers look for concrete evidence rather than bare keyword lists.\n\nInstead of writing 'Experienced in React and PostgreSQL', describe the outcome: 'Reduced p95 API latency by 42% by refactoring PostgreSQL composite indexes and introducing Redis caching for 120k daily active users.' Specific evidence raises your rubric score immediately.",
+    contentVi:
+      "Cả nhà tuyển dụng lẫn hệ thống phân tích CV AI đều tìm kiếm bằng chứng thực tế thay vì danh sách từ khóa rời rạc.\n\nThay vì viết 'Có kinh nghiệm React và PostgreSQL', hãy nêu rõ kết quả: 'Giảm 42% độ trễ p95 API nhờ tối ưu composite index PostgreSQL và bổ sung cache Redis cho 120k người dùng mỗi ngày.' Bằng chứng cụ thể sẽ nâng điểm đánh giá năng lực của bạn ngay lập tức.",
     category: "Career Growth",
     readTimeMinutes: 5,
     featured: false,
@@ -762,11 +789,12 @@ async function main() {
     throw new Error("Missing seeded sandbox company: careergap-sandbox");
   }
 
-  await prisma.user.upsert({
+  const recruiterUser = await prisma.user.upsert({
     where: { email: "recruiter@careergapai.vn" },
     update: {
       name: "Tran Quoc Bao",
       role: "recruiter",
+      accountStatus: "active",
       companyId: sandboxCompanyId,
       skills: JSON.stringify([]),
     },
@@ -774,7 +802,55 @@ async function main() {
       email: "recruiter@careergapai.vn",
       name: "Tran Quoc Bao",
       role: "recruiter",
+      accountStatus: "active",
       companyId: sandboxCompanyId,
+      skills: JSON.stringify([]),
+    },
+  });
+
+  await prisma.company.update({
+    where: { id: sandboxCompanyId },
+    data: { ownerId: recruiterUser.id },
+  });
+
+  await prisma.user.upsert({
+    where: { email: "admin@careergapai.vn" },
+    update: {
+      name: "System Admin",
+      role: "admin",
+      adminTier: "super_admin",
+      accountStatus: "active",
+      passwordHash: hashPassword("AdminPass123!"),
+      skills: JSON.stringify([]),
+    },
+    create: {
+      email: "admin@careergapai.vn",
+      name: "System Admin",
+      role: "admin",
+      adminTier: "super_admin",
+      accountStatus: "active",
+      passwordHash: hashPassword("AdminPass123!"),
+      skills: JSON.stringify([]),
+    },
+  });
+
+  await prisma.user.upsert({
+    where: { email: "moderator@careergapai.vn" },
+    update: {
+      name: "Content Moderator",
+      role: "admin",
+      adminTier: "moderator",
+      accountStatus: "active",
+      passwordHash: hashPassword("AdminPass123!"),
+      skills: JSON.stringify([]),
+    },
+    create: {
+      email: "moderator@careergapai.vn",
+      name: "Content Moderator",
+      role: "admin",
+      adminTier: "moderator",
+      accountStatus: "active",
+      passwordHash: hashPassword("AdminPass123!"),
       skills: JSON.stringify([]),
     },
   });
@@ -856,6 +932,8 @@ async function main() {
         titleVi: article.titleVi,
         excerpt: article.excerpt,
         excerptVi: article.excerptVi,
+        content: article.content,
+        contentVi: article.contentVi,
         category: article.category,
         readTimeMinutes: article.readTimeMinutes,
         featured: article.featured,
@@ -867,6 +945,8 @@ async function main() {
         titleVi: article.titleVi,
         excerpt: article.excerpt,
         excerptVi: article.excerptVi,
+        content: article.content,
+        contentVi: article.contentVi,
         category: article.category,
         readTimeMinutes: article.readTimeMinutes,
         featured: article.featured,

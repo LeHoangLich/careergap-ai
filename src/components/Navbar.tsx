@@ -12,7 +12,7 @@ export interface DemoUser {
   id: string;
   email: string;
   name: string;
-  role: "candidate" | "recruiter";
+  role: "candidate" | "recruiter" | "admin";
   companyId: string | null;
   skills: string[];
 }
@@ -103,6 +103,15 @@ export function Navbar() {
     { href: "/career-gap", label: t.nav.careerGap, hot: true },
     { href: "/companies", label: t.nav.companies, hot: false },
     { href: "/blog", label: t.nav.blog, hot: false },
+    ...(user?.role === "candidate"
+      ? [{ href: "/my-applications", label: t.nav.myApplications, hot: false }]
+      : []),
+    ...(user?.role === "recruiter"
+      ? [{ href: "/recruiter", label: t.nav.recruiterPortal, hot: false }]
+      : []),
+    ...(user?.role === "admin"
+      ? [{ href: "/admin/verifications", label: t.nav.adminPanel, hot: false }]
+      : []),
   ];
 
   const isActivePath = (href: string) =>
@@ -168,12 +177,17 @@ export function Navbar() {
           <div className="hidden items-center gap-2 md:flex">
             {user ? (
               <div className="flex items-center gap-2 rounded-full border border-brand-800 bg-brand-800/80 py-1 pr-2.5 pl-1.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-900 text-xs font-bold text-white ring-1 ring-accent-400/60">
-                  {getUserInitials(user.name)}
-                </span>
-                <span className="max-w-[140px] truncate text-xs font-medium text-white">
-                  {user.name}
-                </span>
+                <Link
+                  href="/profile"
+                  className="flex items-center gap-2 rounded-full transition-opacity hover:opacity-85"
+                >
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-900 text-xs font-bold text-white ring-1 ring-accent-400/60">
+                    {getUserInitials(user.name)}
+                  </span>
+                  <span className="max-w-[140px] truncate text-xs font-medium text-white">
+                    {user.name}
+                  </span>
+                </Link>
                 <button
                   type="button"
                   onClick={handleSignOut}

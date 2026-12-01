@@ -36,18 +36,23 @@ export default async function HomePage() {
     featuredArticles,
     secondaryArticles,
   ] = await Promise.all([
-    prisma.job.count(),
+    prisma.job.count({
+      where: { isActive: true, moderationStatus: "approved" },
+    }),
     prisma.company.findMany({
       where: { isTopEmployer: true },
       include: {
         _count: {
-          select: { jobs: true },
+          select: {
+            jobs: { where: { isActive: true, moderationStatus: "approved" } },
+          },
         },
       },
       orderBy: [{ rating: "desc" }, { name: "asc" }],
       take: 6,
     }),
     prisma.job.findMany({
+      where: { isActive: true, moderationStatus: "approved" },
       include: { company: true },
       orderBy: [{ isHot: "desc" }, { createdAt: "desc" }],
       take: 6,
@@ -219,7 +224,7 @@ export default async function HomePage() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
                       <div
                         style={{ backgroundColor: company.logoColor }}
                         className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-base font-bold tracking-tight text-white shadow-xs"
@@ -229,6 +234,7 @@ export default async function HomePage() {
                       <div className="min-w-0">
                         <Link
                           href={`/companies#${company.slug}`}
+                          title={company.name}
                           className="block truncate text-base font-bold text-ink transition-colors group-hover:text-brand-700"
                         >
                           {company.name}
@@ -482,7 +488,7 @@ export default async function HomePage() {
             return (
               <Link
                 key={article.id}
-                href={`/blog#${article.slug}`}
+                href={`/blog/${article.slug}`}
                 className="group flex flex-col justify-between rounded-2xl border border-brand-800 bg-brand-700 p-6 text-white shadow-md transition-all hover:-translate-y-0.5 hover:shadow-xl"
               >
                 <div>
@@ -525,7 +531,7 @@ export default async function HomePage() {
             return (
               <Link
                 key={article.id}
-                href={`/blog#${article.slug}`}
+                href={`/blog/${article.slug}`}
                 className="group flex flex-col justify-between rounded-2xl border border-line bg-card p-4.5 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-brand-700/40 hover:shadow-md"
               >
                 <div>

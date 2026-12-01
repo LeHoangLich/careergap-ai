@@ -27,6 +27,7 @@ import {
   computeAnalysisInputHash,
   consumeAnalyzeRateLimit,
   extractClientIp,
+  getAnalyzeRateLimitStatus,
 } from "@/lib/rate-limit";
 import {
   loadSkillRubric,
@@ -315,6 +316,76 @@ export async function POST(request: Request) {
     ]);
 
     const clientIp = extractClientIp(request);
+
+    if (ownCached) {
+      const rate = await getAnalyzeRateLimitStatus({
+        userId: user?.id ?? null,
+        ip: clientIp,
+      });
+      return attachAnonCookieIfNeeded(
+        NextResponse.json(
+          {
+            analysis: parseCachedAnalysisPayload(ownCached, job),
+            rateLimit: {
+              limit: rate.limit,
+              remaining: rate.remaining,
+              retryAfterSeconds: rate.retryAfterSeconds,
+            },
+          },
+          { status: 200 },
+        ),
+        anonSessionId,
+      );
+    }
+
+    if (sharedCached) {
+      const [rate, cloned] = await Promise.all([
+        getAnalyzeRateLimitStatus({
+          userId: user?.id ?? null,
+          ip: clientIp,
+        }),
+        prisma.careerGapAnalysis.create({
+          data: {
+            userId: user?.id ?? null,
+            sessionId: anonSessionId,
+            jobId: job?.id ?? null,
+            targetRole,
+            targetLevel: normalizedLevel,
+            cvText,
+            jdText,
+            roadmapContext: normalizedRoadmapContext
+              ? JSON.stringify(normalizedRoadmapContext)
+              : "",
+            currentSkills: sharedCached.currentSkills,
+            matchScore: sharedCached.matchScore,
+            matchedSkills: sharedCached.matchedSkills,
+            missingSkills: sharedCached.missingSkills,
+            weakSkills: sharedCached.weakSkills,
+            skillAssessments: sharedCached.skillAssessments,
+            summary: sharedCached.summary,
+            roadmap: sharedCached.roadmap,
+            provider: sharedCached.provider,
+            inputHash,
+          },
+        }),
+      ]);
+
+      return attachAnonCookieIfNeeded(
+        NextResponse.json(
+          {
+            analysis: parseCachedAnalysisPayload(cloned, job),
+            rateLimit: {
+              limit: rate.limit,
+              remaining: rate.remaining,
+              retryAfterSeconds: rate.retryAfterSeconds,
+            },
+          },
+          { status: 200 },
+        ),
+        anonSessionId,
+      );
+    }
+
     const rate = await consumeAnalyzeRateLimit({
       userId: user?.id ?? null,
       ip: clientIp,
@@ -342,65 +413,6 @@ export async function POST(request: Request) {
             "Retry-After": String(rate.retryAfterSeconds),
           },
         },
-      );
-    }
-
-    if (ownCached) {
-      return attachAnonCookieIfNeeded(
-        NextResponse.json(
-          {
-            analysis: parseCachedAnalysisPayload(ownCached, job),
-            rateLimit: {
-              limit: rate.limit,
-              remaining: rate.remaining,
-              retryAfterSeconds: rate.retryAfterSeconds,
-            },
-          },
-          { status: 200 },
-        ),
-        anonSessionId,
-      );
-    }
-
-    if (sharedCached) {
-      const cloned = await prisma.careerGapAnalysis.create({
-        data: {
-          userId: user?.id ?? null,
-          sessionId: anonSessionId,
-          jobId: job?.id ?? null,
-          targetRole,
-          targetLevel: normalizedLevel,
-          cvText,
-          jdText,
-          roadmapContext: normalizedRoadmapContext
-            ? JSON.stringify(normalizedRoadmapContext)
-            : "",
-          currentSkills: sharedCached.currentSkills,
-          matchScore: sharedCached.matchScore,
-          matchedSkills: sharedCached.matchedSkills,
-          missingSkills: sharedCached.missingSkills,
-          weakSkills: sharedCached.weakSkills,
-          skillAssessments: sharedCached.skillAssessments,
-          summary: sharedCached.summary,
-          roadmap: sharedCached.roadmap,
-          provider: sharedCached.provider,
-          inputHash,
-        },
-      });
-
-      return attachAnonCookieIfNeeded(
-        NextResponse.json(
-          {
-            analysis: parseCachedAnalysisPayload(cloned, job),
-            rateLimit: {
-              limit: rate.limit,
-              remaining: rate.remaining,
-              retryAfterSeconds: rate.retryAfterSeconds,
-            },
-          },
-          { status: 200 },
-        ),
-        anonSessionId,
       );
     }
 

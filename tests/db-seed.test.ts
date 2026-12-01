@@ -139,4 +139,14 @@ describe("SQLite Prisma schema & ITviec-style seed data", () => {
 
     expect(sandboxJobsCount).toBeGreaterThanOrEqual(1);
   });
+
+  it("seeds admin user admin@careergapai.vn with admin role and active accountStatus", async () => {
+    const admin = await prisma.user.findUnique({
+      where: { email: "admin@careergapai.vn" },
+    });
+
+    expect(admin).not.toBeNull();
+    expect(admin?.role).toBe("admin");
+    expect(admin?.accountStatus).toBe("active");
+  });
 });

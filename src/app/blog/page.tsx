@@ -114,8 +114,17 @@ export default async function BlogPage() {
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link
-                href="/career-gap"
+                href={`/blog/${heroArticle.slug}`}
                 className="inline-flex items-center gap-2 rounded-xl bg-accent-500 px-5 py-2.5 text-sm font-bold text-brand-950 shadow-sm transition-colors hover:bg-accent-400"
+              >
+                <span>
+                  {isVi ? "Đọc toàn văn bài viết" : "Read Full Guide"}
+                </span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/career-gap"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/20"
               >
                 <Sparkles className="h-4 w-4" />
                 <span>
@@ -123,7 +132,6 @@ export default async function BlogPage() {
                     ? "Áp dụng ngay với AI Career Gap"
                     : "Test Your CV Against 2026 Roles"}
                 </span>
-                <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/it-jobs"
@@ -190,14 +198,12 @@ export default async function BlogPage() {
                     </div>
 
                     <Link
-                      href="/career-gap"
+                      href={`/blog/${article.slug}`}
                       className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 transition-colors hover:text-brand-800 hover:underline"
                     >
                       <Sparkles className="h-3.5 w-3.5 text-brand-700" />
                       <span>
-                        {isVi
-                          ? "Đánh giá kỹ năng của bạn với AI"
-                          : "Benchmark your skills with AI"}
+                        {isVi ? "Đọc chi tiết bài viết" : "Read full article"}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Link>

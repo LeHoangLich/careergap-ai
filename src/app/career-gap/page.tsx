@@ -25,6 +25,7 @@ export default async function CareerGapPage({
 
   const [jobRecords, skillTagRecords] = await Promise.all([
     prisma.job.findMany({
+      where: { isActive: true, moderationStatus: "approved" },
       select: {
         id: true,
         slug: true,

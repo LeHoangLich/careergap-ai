@@ -32,6 +32,7 @@ export default async function CompaniesPage() {
     prisma.company.findMany({
       include: {
         jobs: {
+          where: { isActive: true, moderationStatus: "approved" },
           orderBy: [{ isHot: "desc" }, { createdAt: "desc" }],
         },
       },
@@ -112,7 +113,7 @@ export default async function CompaniesPage() {
                           </h2>
                           {company.isTopEmployer && (
                             <span className="rounded-full bg-success-soft px-2.5 py-0.5 text-[11px] font-bold text-success ring-1 ring-inset ring-success/20">
-                              Top Employer
+                              {isVi ? "Nhà tuyển dụng Hàng đầu" : "Top Employer"}
                             </span>
                           )}
                         </div>

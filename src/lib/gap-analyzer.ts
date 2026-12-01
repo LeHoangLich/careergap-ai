@@ -1047,6 +1047,7 @@ function buildLlmPrompt(
       ? `- Score each skill strictly against the SkillRubric expectations for ${input.rubric.level} (${input.rubric.roleFamily}).`
       : "- Score each skill strictly against the expectations for the target career level.",
     "- Quote verbatim CV evidence in evidenceQuote (or null if absent from the CV).",
+    "- STRICT EVIDENCE RULE: If a required skill has NO evidence in the CV text AND is not in Explicit Candidate Skills, you MUST set candidateLevel = 0 and evidenceQuote = null. Do NOT assign candidateLevel 1..5 without CV or Explicit Candidate Skills evidence, and do NOT evaluate skills outside the required skills list.",
     "- Estimate estimatedGapHours (0..60, 0 when candidateLevel >= requiredLevel) and classify category as must_have or nice_to_have.",
     "- Do NOT compute an overall matchScore — the backend computes it deterministically from skillAssessments.",
     "- Generate 3 to 4 actionable RoadmapMilestone phases with real, authoritative documentation/course/project URLs.",
@@ -1057,14 +1058,101 @@ function buildLlmPrompt(
 
 function mapLlmResult(
   object: z.infer<typeof llmGapAnalysisSchema>,
+  input: GapAnalysisInput,
   extractedCvSkills: string[],
   provider: Exclude<GapAiProvider, "mock">,
-  roadmapContext?: RoadmapContext | null,
 ): GapAnalysisResult {
-  const scored = computeDeterministicScore(object.skillAssessments);
+  const cvText = input.cvText ?? "";
+  const explicitSkillsLower = new Set(
+    deduplicateSkills(input.currentSkills ?? []).map((skill) =>
+      skill.toLowerCase(),
+    ),
+  );
+  const requiredEntries = resolveRequiredSkillEntries(input);
+  const normalizedLevel = normalizeCareerLevel(input.jobLevel);
+
+  const llmByLower = new Map<
+    string,
+    z.infer<typeof llmSkillAssessmentSchema>
+  >();
+  for (const item of object.skillAssessments) {
+    const canonical = canonicalizeSkillName(item.skill);
+    if (!canonical) continue;
+    const key = canonical.toLowerCase();
+    if (!llmByLower.has(key)) {
+      llmByLower.set(key, item);
+    }
+  }
+
+  const lockedAssessments: SkillAssessment[] = requiredEntries.map(
+    ({ skill: reqSkill, category }) => {
+      const lower = reqSkill.toLowerCase();
+      const llmItem = llmByLower.get(lower);
+      const fallbackRequiredLevel = getRubricRequiredLevel(
+        input.rubric,
+        reqSkill,
+        normalizedLevel,
+      );
+
+      if (!llmItem) {
+        return {
+          skill: reqSkill,
+          category,
+          requiredLevel: fallbackRequiredLevel,
+          candidateLevel: 0,
+          evidenceQuote: null,
+          estimatedGapHours: fallbackRequiredLevel * 6,
+        };
+      }
+
+      const requiredLevel =
+        Number.isFinite(llmItem.requiredLevel) && llmItem.requiredLevel >= 1
+          ? Math.min(5, Math.max(1, Math.round(llmItem.requiredLevel)))
+          : fallbackRequiredLevel;
+
+      const trimmedQuote =
+        typeof llmItem.evidenceQuote === "string"
+          ? llmItem.evidenceQuote.trim()
+          : "";
+      const inExplicitSkills = explicitSkillsLower.has(lower);
+      const regexInCv =
+        cvText.trim().length > 0 && buildSkillRegex(reqSkill).test(cvText);
+      const quoteInCv =
+        trimmedQuote.length > 0 &&
+        cvText.length > 0 &&
+        cvText.includes(trimmedQuote);
+
+      const hasEvidence = inExplicitSkills || regexInCv || quoteInCv;
+
+      if (!hasEvidence) {
+        return {
+          skill: reqSkill,
+          category,
+          requiredLevel,
+          candidateLevel: 0,
+          evidenceQuote: null,
+          estimatedGapHours:
+            llmItem.candidateLevel > 0
+              ? requiredLevel * 6
+              : llmItem.estimatedGapHours,
+        };
+      }
+
+      return {
+        skill: reqSkill,
+        category,
+        requiredLevel,
+        candidateLevel: llmItem.candidateLevel,
+        evidenceQuote: trimmedQuote.length > 0 ? trimmedQuote : null,
+        estimatedGapHours: llmItem.estimatedGapHours,
+      };
+    },
+  );
+
+  const scored = computeDeterministicScore(lockedAssessments);
   const sanitizedRoadmap = sanitizeRoadmapResources(object.roadmap);
-  const roadmap = roadmapContext
-    ? reconcileRoadmapToBudget(sanitizedRoadmap, roadmapContext)
+  const roadmap = input.roadmapContext
+    ? reconcileRoadmapToBudget(sanitizedRoadmap, input.roadmapContext)
     : sanitizedRoadmap;
   return {
     ...scored,
@@ -1119,9 +1207,9 @@ export async function analyzeCareerGap(
 
       return mapLlmResult(
         object,
+        input,
         extractedCvSkills,
         "deepseek",
-        input.roadmapContext,
       );
     } catch {
       // Fall through to Gemini/OpenAI if configured, otherwise Smart Mock fallback
@@ -1140,9 +1228,9 @@ export async function analyzeCareerGap(
 
       return mapLlmResult(
         object,
+        input,
         extractedCvSkills,
         "gemini",
-        input.roadmapContext,
       );
     } catch {
       // Fall through to OpenAI if configured, otherwise Smart Mock fallback
@@ -1161,9 +1249,9 @@ export async function analyzeCareerGap(
 
       return mapLlmResult(
         object,
+        input,
         extractedCvSkills,
         "openai",
-        input.roadmapContext,
       );
     } catch {
       // Fall back cleanly to deterministic Smart Mock Engine

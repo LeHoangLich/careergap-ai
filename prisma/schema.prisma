@@ -9,40 +9,66 @@ datasource db {
 }
 
 model User {
-  id           String              @id @default(cuid())
-  email        String              @unique
-  name         String
-  passwordHash String?
-  role         String              @default("candidate")
-  skills       String              @default("[]") // JSON string array
-  companyId    String?
-  company      Company?            @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  createdAt    DateTime            @default(now())
-  analyses     CareerGapAnalysis[]
-  applications JobApplication[]
+  id                     String                       @id @default(cuid())
+  email                  String                       @unique
+  name                   String
+  passwordHash           String?
+  role                   String                       @default("candidate")
+  adminTier              String?                      // "super_admin" | "moderator"
+  phone                  String?
+  accountStatus          String                       @default("active") // "registered" | "email_verified" | "active" | "suspended"
+  emailVerifyTokenHash   String?
+  emailVerifyExpiresAt   DateTime?
+  suspendedReason        String?
+  deletedAt              DateTime?
+  warningCount           Int                          @default(0)
+  skills                 String                       @default("[]") // JSON string array
+  companyId              String?
+  company                Company?                     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  createdAt              DateTime                     @default(now())
+  analyses               CareerGapAnalysis[]
+  applications           JobApplication[]
+  ownedCompanies         Company[]                    @relation("CompanyOwner")
+  joinRequests           CompanyJoinRequest[]         @relation("JoinRequester")
+  reviewedJoinRequests   CompanyJoinRequest[]         @relation("JoinReviewer")
+  submittedVerifications CompanyVerificationRequest[] @relation("VerificationSubmitter")
+  reviewedVerifications  CompanyVerificationRequest[] @relation("VerificationReviewer")
+  adminAuditLogs         AdminAuditLog[]
+  jobReports             JobReport[]                  @relation("JobReporter")
+  reviewedReports        JobReport[]                  @relation("ReportReviewer")
 
   @@index([companyId])
 }
 
 model Company {
-  id             String   @id @default(cuid())
-  slug           String   @unique
-  name           String
-  logoText       String
-  logoColor      String   @default("#4F46E5")
-  city           String
-  country        String   @default("Vietnam")
-  industry       String
-  companySize    String
-  workingDays    String   @default("Monday - Friday")
-  overtimePolicy String   @default("No OT")
-  description    String
-  skills         String   @default("[]") // JSON string array
-  isTopEmployer  Boolean  @default(false)
-  rating         Float    @default(4.5)
-  createdAt      DateTime @default(now())
-  jobs           Job[]
-  users          User[]
+  id                   String                       @id @default(cuid())
+  slug                 String                       @unique
+  name                 String
+  logoText             String
+  logoColor            String                       @default("#4F46E5")
+  city                 String
+  country              String                       @default("Vietnam")
+  industry             String
+  companySize          String
+  workingDays          String                       @default("Monday - Friday")
+  overtimePolicy       String                       @default("No OT")
+  description          String
+  skills               String                       @default("[]") // JSON string array
+  isTopEmployer        Boolean                      @default(false)
+  rating               Float                        @default(4.5)
+  taxCode              String?                      @unique
+  address              String?
+  website              String?
+  representativeName   String?
+  ownerId              String?
+  owner                User?                        @relation("CompanyOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  verificationStatus   String                       @default("verified") // "unverified" | "pending_review" | "verified" | "rejected"
+  rejectionReason      String?
+  createdAt            DateTime                     @default(now())
+  jobs                 Job[]
+  users                User[]
+  joinRequests         CompanyJoinRequest[]
+  verificationRequests CompanyVerificationRequest[]
 }
 
 model Job {
@@ -64,11 +90,15 @@ model Job {
   description  String
   requirements String              @default("[]") // JSON string array of bullet strings
   benefits     String              @default("[]") // JSON string array of bullet strings
-  isHot        Boolean             @default(false)
-  isActive     Boolean             @default(true)
-  createdAt    DateTime            @default(now())
-  analyses     CareerGapAnalysis[]
-  applications JobApplication[]
+  isHot            Boolean             @default(false)
+  isActive         Boolean             @default(true)
+  moderationStatus String              @default("approved") // "pending_moderation" | "approved" | "rejected" | "removed"
+  moderationReason String?
+  flaggedKeywords  String              @default("[]")
+  createdAt        DateTime            @default(now())
+  analyses         CareerGapAnalysis[]
+  applications     JobApplication[]
+  reports          JobReport[]
 }
 
 model SkillTag {
@@ -86,6 +116,8 @@ model Article {
   titleVi         String
   excerpt         String
   excerptVi       String
+  content         String   @default("")
+  contentVi       String   @default("")
   category        String
   readTimeMinutes Int      @default(5)
   featured        Boolean  @default(false)
@@ -178,4 +210,74 @@ model SkillRubric {
 
   @@unique([roleFamily, level])
   @@index([roleFamily])
+}
+
+model CompanyJoinRequest {
+  id           String   @id @default(cuid())
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  requesterId  String
+  requester    User     @relation("JoinRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  status       String   @default("pending")
+  reviewedById String?
+  reviewedBy   User?    @relation("JoinReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([companyId, requesterId])
+  @@index([companyId])
+}
+
+model CompanyVerificationRequest {
+  id              String    @id @default(cuid())
+  companyId       String
+  company         Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  submittedById   String
+  submittedBy     User      @relation("VerificationSubmitter", fields: [submittedById], references: [id], onDelete: Cascade)
+  documentName    String
+  documentMime    String
+  documentData    Bytes
+  status          String    @default("pending_review")
+  rejectionReason String?
+  reviewedById    String?
+  reviewedBy      User?     @relation("VerificationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt      DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([companyId])
+  @@index([status])
+}
+
+model AdminAuditLog {
+  id           String   @id @default(cuid())
+  adminId      String
+  admin        User     @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  action       String
+  targetType   String
+  targetId     String
+  reason       String?
+  metadataJson String   @default("{}")
+  createdAt    DateTime @default(now())
+
+  @@index([adminId])
+  @@index([targetType, targetId])
+}
+
+model JobReport {
+  id             String   @id @default(cuid())
+  jobId          String
+  job            Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  reporterId     String
+  reporter       User     @relation("JobReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reason         String
+  detail         String   @default("")
+  status         String   @default("pending") // "pending" | "dismissed" | "action_taken"
+  resolutionNote String?
+  reviewedById   String?
+  reviewedBy     User?    @relation("ReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([jobId])
+  @@index([status])
 }
