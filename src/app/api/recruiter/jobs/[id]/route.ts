@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRecruiter } from "@/lib/auth-cookie";
 import { parseJsonArray, prisma } from "@/lib/db";
-import { detectFlaggedKeywords } from "@/lib/job-moderation";
+import { assessJobModerationRisk } from "@/lib/job-moderation";
 import { formatCitySlug, formatSeoQuery } from "@/lib/seo-query";
 
 const patchJobSchema = z
@@ -47,6 +47,8 @@ export async function PATCH(
       title: true,
       summary: true,
       description: true,
+      requirements: true,
+      benefits: true,
       moderationStatus: true,
       salaryMin: true,
       salaryMax: true,
@@ -102,10 +104,11 @@ export async function PATCH(
   if (
     d.isActive === true &&
     (existing.moderationStatus === "rejected" ||
-      existing.moderationStatus === "removed")
+      existing.moderationStatus === "removed" ||
+      existing.moderationStatus === "pending_moderation")
   ) {
     return NextResponse.json(
-      { error: "Job was rejected or removed by moderation." },
+      { error: "Job is pending moderation or was rejected/removed." },
       { status: 403 },
     );
   }
@@ -113,10 +116,21 @@ export async function PATCH(
   const contentChanged =
     d.title !== undefined ||
     d.summary !== undefined ||
-    d.description !== undefined;
-  const flaggedOnEdit = contentChanged
-    ? detectFlaggedKeywords(
-        `${d.title ?? existing.title}\n${d.summary ?? existing.summary}\n${d.description ?? existing.description}`,
+    d.description !== undefined ||
+    d.requirements !== undefined ||
+    d.benefits !== undefined;
+  const nextRequirements =
+    d.requirements ?? parseJsonArray(existing.requirements);
+  const nextBenefits = d.benefits ?? parseJsonArray(existing.benefits);
+  const moderationOnEdit = contentChanged
+    ? await assessJobModerationRisk(
+        [
+          d.title ?? existing.title,
+          d.summary ?? existing.summary,
+          d.description ?? existing.description,
+          ...nextRequirements,
+          ...nextBenefits,
+        ].join("\n"),
       )
     : null;
   const nextMin = d.salaryMin ?? existing.salaryMin;
@@ -157,10 +171,14 @@ export async function PATCH(
         ? { benefits: JSON.stringify(d.benefits) }
         : {}),
       ...(d.isActive !== undefined ? { isActive: d.isActive } : {}),
-      ...(flaggedOnEdit && flaggedOnEdit.length > 0
+      ...(moderationOnEdit && moderationOnEdit.flaggedKeywords.length > 0
         ? {
+            isActive: false,
             moderationStatus: "pending_moderation",
-            flaggedKeywords: JSON.stringify(flaggedOnEdit),
+            flaggedKeywords: JSON.stringify(moderationOnEdit.flaggedKeywords),
+            ...(moderationOnEdit.aiReason
+              ? { moderationReason: moderationOnEdit.aiReason }
+              : {}),
           }
         : {}),
     },

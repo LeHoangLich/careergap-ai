@@ -967,6 +967,49 @@ export function RecruiterDashboard({
                 />
               </div>
 
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-bold text-body">
+                    {isVi
+                      ? "Yêu cầu công việc (mỗi dòng 1 ý)"
+                      : "Job Requirements (one per line)"}
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={form.requirementsText}
+                    onChange={(e) =>
+                      setForm({ ...form, requirementsText: e.target.value })
+                    }
+                    placeholder={
+                      isVi
+                        ? "VD: 2+ năm kinh nghiệm TypeScript & Next.js"
+                        : "e.g. 2+ years experience with TypeScript & Next.js"
+                    }
+                    className="mt-1 w-full rounded-xl border border-line-strong bg-card p-3 text-sm text-ink"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-body">
+                    {isVi
+                      ? "Quyền lợi & Phúc lợi (mỗi dòng 1 ý)"
+                      : "Benefits & Perks (one per line)"}
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={form.benefitsText}
+                    onChange={(e) =>
+                      setForm({ ...form, benefitsText: e.target.value })
+                    }
+                    placeholder={
+                      isVi
+                        ? "VD: Lương tháng 13, bảo hiểm sức khỏe cao cấp"
+                        : "e.g. 13th-month salary, premium health insurance"
+                    }
+                    className="mt-1 w-full rounded-xl border border-line-strong bg-card p-3 text-sm text-ink"
+                  />
+                </div>
+              </div>
+
               <div className="flex justify-end gap-2">
                 <button
                   type="submit"

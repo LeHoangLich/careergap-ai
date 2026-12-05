@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
   ExternalLink,
@@ -158,14 +158,41 @@ export function AdminVerificationsClient({
     suspended: boolean;
   } | null>(null);
   const [suspendReason, setSuspendReason] = useState("");
+  const userSearchRef = useRef(userSearch);
+  const userRoleFilterRef = useRef(userRoleFilter);
+  const didMountUsersEffectRef = useRef(false);
+
+  userSearchRef.current = userSearch;
+  userRoleFilterRef.current = userRoleFilter;
+
+  const loadUsers = useCallback(async (search: string, role: string) => {
+    try {
+      const userParams = new URLSearchParams();
+      if (search.trim()) userParams.set("q", search.trim());
+      if (role) userParams.set("role", role);
+      const usersRes = await fetch(`/api/admin/users?${userParams.toString()}`, {
+        cache: "no-store",
+      });
+      if (usersRes.ok) {
+        const u = (await usersRes.json()) as { users?: AdminUserItem[] };
+        setAdminUsers(u.users ?? []);
+      }
+    } catch {
+      // Keep existing list on transient search error
+    }
+  }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const userParams = new URLSearchParams();
-      if (userSearch.trim()) userParams.set("q", userSearch.trim());
-      if (userRoleFilter) userParams.set("role", userRoleFilter);
+      if (userSearchRef.current.trim()) {
+        userParams.set("q", userSearchRef.current.trim());
+      }
+      if (userRoleFilterRef.current) {
+        userParams.set("role", userRoleFilterRef.current);
+      }
 
       const [verRes, statsRes, jobsRes, reportsRes, usersRes] = await Promise.all([
         fetch("/api/admin/verifications", { cache: "no-store" }),
@@ -210,7 +237,7 @@ export function AdminVerificationsClient({
     } finally {
       setLoading(false);
     }
-  }, [userSearch, userRoleFilter]);
+  }, []);
 
   const handleJobModeration = async (
     jobId: string,
@@ -314,6 +341,17 @@ export function AdminVerificationsClient({
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (!didMountUsersEffectRef.current) {
+      didMountUsersEffectRef.current = true;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void loadUsers(userSearch, userRoleFilter);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [userSearch, userRoleFilter, loadUsers]);
+
   const handleDecision = async (
     id: string,
     decision: "approve" | "reject",
@@ -408,7 +446,7 @@ export function AdminVerificationsClient({
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ink-muted">
+        <p className="text-sm text-muted">
           {isVi
             ? "Xét duyệt hồ sơ doanh nghiệp (MST & GPKD), quản lý trạng thái nhà tuyển dụng và theo dõi nhật ký hệ thống."
             : "Review company verification requests (MST & ERC), manage recruiter account status, and inspect audit logs."}
@@ -417,7 +455,7 @@ export function AdminVerificationsClient({
           type="button"
           onClick={() => void loadData()}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           <span>{isVi ? "Làm mới" : "Refresh"}</span>
@@ -432,17 +470,17 @@ export function AdminVerificationsClient({
 
       {stats && (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-            <p className="text-xs font-medium text-ink-muted">
+          <div className="rounded-xl border border-line bg-card p-4 shadow-xs">
+            <p className="text-xs font-medium text-muted">
               {isVi ? "Người dùng" : "Users"}
             </p>
             <p className="mt-1 text-2xl font-bold text-ink">{stats.totalUsers}</p>
-            <p className="mt-0.5 text-xs text-ink-muted">
+            <p className="mt-0.5 text-xs text-muted">
               {stats.suspendedUsers} {isVi ? "bị khoá" : "suspended"}
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-            <p className="text-xs font-medium text-ink-muted">
+          <div className="rounded-xl border border-line bg-card p-4 shadow-xs">
+            <p className="text-xs font-medium text-muted">
               {isVi ? "Công ty" : "Companies"}
             </p>
             <p className="mt-1 text-2xl font-bold text-ink">
@@ -452,8 +490,8 @@ export function AdminVerificationsClient({
               {stats.pendingCompanies} {isVi ? "chờ duyệt" : "pending"}
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-            <p className="text-xs font-medium text-ink-muted">
+          <div className="rounded-xl border border-line bg-card p-4 shadow-xs">
+            <p className="text-xs font-medium text-muted">
               {isVi ? "Tin tuyển dụng" : "Jobs Moderation"}
             </p>
             <p className="mt-1 text-2xl font-bold text-ink">{stats.pendingJobs}</p>
@@ -461,21 +499,21 @@ export function AdminVerificationsClient({
               {stats.flaggedJobs} {isVi ? "bị gắn cờ" : "flagged"}
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-            <p className="text-xs font-medium text-ink-muted">
+          <div className="rounded-xl border border-line bg-card p-4 shadow-xs">
+            <p className="text-xs font-medium text-muted">
               {isVi ? "Báo cáo chờ xử lý" : "Pending Reports"}
             </p>
             <p className="mt-1 text-2xl font-bold text-rose-600">
               {stats.pendingReports}
             </p>
-            <p className="mt-0.5 text-xs text-ink-muted">
+            <p className="mt-0.5 text-xs text-muted">
               {stats.totalApplications} {isVi ? "ứng tuyển" : "applications"}
             </p>
           </div>
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 border-b border-border pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-line pb-3">
         {(
           [
             {
@@ -503,7 +541,7 @@ export function AdminVerificationsClient({
             className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
               activeTab === tab.id
                 ? "bg-brand-700 text-white"
-                : "border border-border bg-card text-ink-muted hover:text-ink"
+                : "border border-line bg-card text-muted hover:text-ink"
             }`}
           >
             {tab.label}
@@ -515,17 +553,17 @@ export function AdminVerificationsClient({
         <>
 
       {/* 1. Verification Requests */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs">
+      <section className="rounded-2xl border border-line bg-card p-6 shadow-xs">
         <h2 className="text-lg font-bold text-ink">
           {isVi ? "Hồ sơ Xác minh Doanh nghiệp" : "Company Verification Requests"}
         </h2>
 
         {loading && verifications.length === 0 ? (
-          <p className="mt-4 text-sm text-ink-muted">
+          <p className="mt-4 text-sm text-muted">
             {isVi ? "Đang tải..." : "Loading..."}
           </p>
         ) : verifications.length === 0 ? (
-          <p className="mt-4 text-sm text-ink-muted">
+          <p className="mt-4 text-sm text-muted">
             {isVi
               ? "Chưa có yêu cầu xác minh nào."
               : "No verification requests yet."}
@@ -535,7 +573,7 @@ export function AdminVerificationsClient({
             {verifications.map((item) => (
               <div
                 key={item.id}
-                className="rounded-xl border border-border bg-surface p-4"
+                className="rounded-xl border border-line bg-surface p-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -551,7 +589,7 @@ export function AdminVerificationsClient({
                         {item.status}
                       </span>
                     </div>
-                    <div className="mt-1.5 grid gap-1 text-xs text-ink-muted sm:grid-cols-2 sm:gap-x-6">
+                    <div className="mt-1.5 grid gap-1 text-xs text-muted sm:grid-cols-2 sm:gap-x-6">
                       <p>
                         <strong className="text-ink">MST:</strong>{" "}
                         {item.company.taxCode || "—"}
@@ -588,7 +626,7 @@ export function AdminVerificationsClient({
                       href={`/api/admin/verifications/${item.id}/document`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:bg-brand-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:bg-brand-50"
                     >
                       <FileText className="h-3.5 w-3.5 text-brand-700" />
                       <span>{item.documentName}</span>
@@ -623,7 +661,7 @@ export function AdminVerificationsClient({
                 </div>
 
                 {rejectingId === item.id && (
-                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
                     <input
                       type="text"
                       value={rejectReason}
@@ -633,7 +671,7 @@ export function AdminVerificationsClient({
                           ? "Nhập lý do từ chối (bắt buộc)..."
                           : "Enter rejection reason (required)..."
                       }
-                      className="min-w-[240px] flex-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-ink focus:border-brand-600 focus:outline-none"
+                      className="min-w-[240px] flex-1 rounded-lg border border-line bg-card px-3 py-1.5 text-xs text-ink focus:border-brand-600 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -654,7 +692,7 @@ export function AdminVerificationsClient({
       </section>
 
       {/* 2. Recruiters Management */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs">
+      <section className="rounded-2xl border border-line bg-card p-6 shadow-xs">
         <h2 className="text-lg font-bold text-ink">
           {isVi ? "Quản lý Nhà tuyển dụng" : "Recruiter Accounts"}
         </h2>
@@ -680,7 +718,7 @@ export function AdminVerificationsClient({
               placeholder={
                 isVi ? "Nhập lý do (tối thiểu 3 ký tự)..." : "Enter reason..."
               }
-              className="min-w-[220px] flex-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-ink"
+              className="min-w-[220px] flex-1 rounded-lg border border-line bg-card px-3 py-1.5 text-xs text-ink"
             />
             <button
               type="submit"
@@ -695,7 +733,7 @@ export function AdminVerificationsClient({
                 setSuspendTarget(null);
                 setSuspendReason("");
               }}
-              className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-ink"
+              className="rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink"
             >
               {isVi ? "Hủy" : "Cancel"}
             </button>
@@ -705,7 +743,7 @@ export function AdminVerificationsClient({
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-border text-ink-muted">
+              <tr className="border-b border-line text-muted">
                 <th className="py-2 pr-3 font-semibold">
                   {isVi ? "Nhà tuyển dụng" : "Recruiter"}
                 </th>
@@ -720,14 +758,14 @@ export function AdminVerificationsClient({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-line">
               {recruiters.map((rec) => {
                 const isSuspended = rec.accountStatus === "suspended";
                 return (
                   <tr key={rec.id}>
                     <td className="py-2.5 pr-3">
                       <p className="font-semibold text-ink">{rec.name}</p>
-                      <p className="text-ink-muted">{rec.email}</p>
+                      <p className="text-muted">{rec.email}</p>
                     </td>
                     <td className="py-2.5 pr-3">
                       {rec.company ? (
@@ -735,13 +773,13 @@ export function AdminVerificationsClient({
                           <p className="font-medium text-ink">
                             {rec.company.name}
                           </p>
-                          <p className="text-ink-muted">
+                          <p className="text-muted">
                             MST: {rec.company.taxCode || "—"} (
                             {rec.company.verificationStatus})
                           </p>
                         </div>
                       ) : (
-                        <span className="text-ink-muted">—</span>
+                        <span className="text-muted">—</span>
                       )}
                     </td>
                     <td className="py-2.5 pr-3">
@@ -796,14 +834,14 @@ export function AdminVerificationsClient({
       </section>
 
       {/* 3. Recent Admin Audit Log */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs">
+      <section className="rounded-2xl border border-line bg-card p-6 shadow-xs">
         <h2 className="text-lg font-bold text-ink">
           {isVi ? "Nhật ký Quản trị gần đây" : "Recent Admin Audit Log"}
         </h2>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-border text-ink-muted">
+              <tr className="border-b border-line text-muted">
                 <th className="py-2 pr-3 font-semibold">
                   {isVi ? "Thời gian" : "Time"}
                 </th>
@@ -819,23 +857,23 @@ export function AdminVerificationsClient({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-line">
               {auditLogs.map((log) => (
                 <tr key={log.id}>
-                  <td className="py-2 pr-3 whitespace-nowrap text-ink-muted">
+                  <td className="py-2 pr-3 whitespace-nowrap text-muted">
                     {new Date(log.createdAt).toLocaleString()}
                   </td>
                   <td className="py-2 pr-3 text-ink">{log.admin.email}</td>
                   <td className="py-2 pr-3 font-mono text-ink">{log.action}</td>
-                  <td className="py-2 pr-3 text-ink-muted">
+                  <td className="py-2 pr-3 text-muted">
                     {log.targetType} ({log.targetId.slice(0, 8)}…)
                   </td>
-                  <td className="py-2 text-ink-muted">{log.reason || "—"}</td>
+                  <td className="py-2 text-muted">{log.reason || "—"}</td>
                 </tr>
               ))}
               {auditLogs.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-4 text-center text-ink-muted">
+                  <td colSpan={5} className="py-4 text-center text-muted">
                     {isVi ? "Chưa có nhật ký nào." : "No audit logs yet."}
                   </td>
                 </tr>
@@ -848,7 +886,7 @@ export function AdminVerificationsClient({
       )}
 
       {activeTab === "jobs" && (
-        <section className="rounded-2xl border border-border bg-card p-6 shadow-xs">
+        <section className="rounded-2xl border border-line bg-card p-6 shadow-xs">
           <h2 className="text-lg font-bold text-ink">
             {isVi ? "Kiểm duyệt Tin tuyển dụng" : "Job Moderation"} ({adminJobs.length})
           </h2>
@@ -856,12 +894,12 @@ export function AdminVerificationsClient({
             {adminJobs.map((job) => (
               <div
                 key={job.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-ink">{job.title}</span>
-                    <span className="rounded-full border border-border px-2 py-0.5 text-xs text-ink-muted">
+                    <span className="rounded-full border border-line px-2 py-0.5 text-xs text-muted">
                       {job.moderationStatus}
                     </span>
                     {!job.isActive && (
@@ -870,7 +908,7 @@ export function AdminVerificationsClient({
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-ink-muted">
+                  <p className="mt-1 text-xs text-muted">
                     {job.company.name}
                     {job.flaggedKeywords.length > 0 &&
                       ` • Flagged: ${job.flaggedKeywords.join(", ")}`}
@@ -910,7 +948,7 @@ export function AdminVerificationsClient({
               </div>
             ))}
             {adminJobs.length === 0 && (
-              <p className="text-sm text-ink-muted">
+              <p className="text-sm text-muted">
                 {isVi ? "Không có tin nào." : "No jobs found."}
               </p>
             )}
@@ -919,7 +957,7 @@ export function AdminVerificationsClient({
       )}
 
       {activeTab === "reports" && (
-        <section className="rounded-2xl border border-border bg-card p-6 shadow-xs">
+        <section className="rounded-2xl border border-line bg-card p-6 shadow-xs">
           <h2 className="text-lg font-bold text-ink">
             {isVi ? "Báo cáo Vi phạm" : "Violation Reports"} ({adminReports.length})
           </h2>
@@ -927,22 +965,22 @@ export function AdminVerificationsClient({
             {adminReports.map((rep) => (
               <div
                 key={rep.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-ink">{rep.job.title}</span>
-                    <span className="rounded-full border border-border px-2 py-0.5 text-xs text-ink-muted">
+                    <span className="rounded-full border border-line px-2 py-0.5 text-xs text-muted">
                       {rep.status}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-ink-muted">
+                  <p className="mt-1 text-xs text-muted">
                     {rep.job.company.name} • {isVi ? "Lý do:" : "Reason:"} {rep.reason}
                   </p>
                   {rep.detail && (
                     <p className="mt-1 text-xs text-ink">{rep.detail}</p>
                   )}
-                  <p className="mt-1 text-xs text-ink-muted">
+                  <p className="mt-1 text-xs text-muted">
                     {isVi ? "Người báo cáo:" : "Reporter:"} {rep.reporter.email}
                   </p>
                 </div>
@@ -951,7 +989,7 @@ export function AdminVerificationsClient({
                     type="button"
                     disabled={busyId === rep.id}
                     onClick={() => void handleReportAction(rep.id, "dismiss")}
-                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface disabled:opacity-50"
+                    className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface disabled:opacity-50"
                   >
                     {isVi ? "Bỏ qua" : "Dismiss"}
                   </button>
@@ -983,7 +1021,7 @@ export function AdminVerificationsClient({
               </div>
             ))}
             {adminReports.length === 0 && (
-              <p className="text-sm text-ink-muted">
+              <p className="text-sm text-muted">
                 {isVi ? "Chưa có báo cáo nào." : "No reports found."}
               </p>
             )}
@@ -992,7 +1030,7 @@ export function AdminVerificationsClient({
       )}
 
       {activeTab === "users" && (
-        <section className="rounded-2xl border border-border bg-card p-6 shadow-xs">
+        <section className="rounded-2xl border border-line bg-card p-6 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-ink">
               {isVi ? "Quản lý Người dùng" : "User Management"} ({adminUsers.length})
@@ -1003,12 +1041,12 @@ export function AdminVerificationsClient({
                 value={userSearch}
                 onChange={(e) => setUserSearch(e.target.value)}
                 placeholder={isVi ? "Tìm tên / email..." : "Search name / email..."}
-                className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs"
+                className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs"
               />
               <select
                 value={userRoleFilter}
                 onChange={(e) => setUserRoleFilter(e.target.value)}
-                className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs"
+                className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs"
               >
                 <option value="">{isVi ? "Tất cả vai trò" : "All roles"}</option>
                 <option value="candidate">candidate</option>
@@ -1021,13 +1059,13 @@ export function AdminVerificationsClient({
             {adminUsers.map((u) => (
               <div
                 key={u.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-ink">{u.name}</span>
-                    <span className="text-xs text-ink-muted">{u.email}</span>
-                    <span className="rounded-full border border-border px-2 py-0.5 text-xs text-ink-muted">
+                    <span className="text-xs text-muted">{u.email}</span>
+                    <span className="rounded-full border border-line px-2 py-0.5 text-xs text-muted">
                       {u.role}
                       {u.adminTier ? ` (${u.adminTier})` : ""}
                     </span>
@@ -1081,7 +1119,7 @@ export function AdminVerificationsClient({
                                 : "super_admin",
                             )
                           }
-                          className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface disabled:opacity-50"
+                          className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface disabled:opacity-50"
                         >
                           {u.adminTier === "super_admin"
                             ? "Set Moderator"

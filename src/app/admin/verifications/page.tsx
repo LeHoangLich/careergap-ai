@@ -40,14 +40,14 @@ export default async function AdminVerificationsPage() {
 
       <div className="mx-auto mt-8 max-w-6xl px-4 sm:px-6 lg:px-8">
         {user?.role !== "admin" ? (
-          <div className="rounded-2xl border border-border bg-card p-8 text-center shadow-xs">
+          <div className="rounded-2xl border border-line bg-card p-8 text-center shadow-xs">
             <ShieldAlert className="mx-auto h-10 w-10 text-danger" />
             <h2 className="mt-3 text-lg font-bold text-ink">
               {isVi
                 ? "403 — Yêu cầu quyền Quản trị viên"
                 : "403 — Admin Access Required"}
             </h2>
-            <p className="mt-1.5 text-sm text-ink-muted">
+            <p className="mt-1.5 text-sm text-muted">
               {user
                 ? isVi
                   ? "Tài khoản hiện tại không có quyền truy cập trang quản trị."

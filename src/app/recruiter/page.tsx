@@ -101,15 +101,15 @@ export default async function RecruiterPage() {
             </h2>
             <p className="mt-1.5 text-sm text-muted">
               {isVi
-                ? "Tài khoản nhà tuyển dụng của bạn cần xác thực email trước khi thiết lập hoặc quản lý công ty."
-                : "Your recruiter account needs email verification before you can set up or manage a company."}
+                ? "Tài khoản nhà tuyển dụng của bạn cần xác thực email trước khi thiết lập hoặc quản lý công ty. Mở liên kết trong email hoặc nhấn nút bên dưới để gửi lại."
+                : "Your recruiter account needs email verification before you can set up or manage a company. Open the link in your inbox or click below to resend it."}
             </p>
             <div className="mt-5">
               <Link
                 href="/verify-email"
                 className="inline-flex rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-800"
               >
-                {isVi ? "Xác thực Email" : "Verify Email"}
+                {isVi ? "Xác thực / Gửi lại Email" : "Verify / Resend Email"}
               </Link>
             </div>
           </div>
