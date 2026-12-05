@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -191,6 +191,11 @@ export function RecruiterDashboard({
   const [screeningBusy, setScreeningBusy] = useState(false);
   const [questionsBusyId, setQuestionsBusyId] = useState<string | null>(null);
   const [batchMessage, setBatchMessage] = useState<string | null>(null);
+  const isViRef = useRef(isVi);
+  const applicationsCacheRef = useRef<Record<string, RecruiterApplicationItem[]>>(
+    {},
+  );
+  isViRef.current = isVi;
 
   const loadJobs = useCallback(async () => {
     setJobsLoading(true);
@@ -206,11 +211,13 @@ export function RecruiterDashboard({
       setJobs(list);
       setSelectedJobId((prev) => prev || list[0]?.id || "");
     } catch {
-      setError(isVi ? "Không thể tải danh sách tin." : "Failed to load jobs.");
+      setError(
+        isViRef.current ? "Không thể tải danh sách tin." : "Failed to load jobs.",
+      );
     } finally {
       setJobsLoading(false);
     }
-  }, [isVi]);
+  }, []);
 
   useEffect(() => {
     void loadJobs();
@@ -267,34 +274,48 @@ export function RecruiterDashboard({
     }
   };
 
-  const loadApplications = useCallback(async (jobId: string) => {
-    if (!jobId) {
-      setApplications([]);
-      return;
-    }
-    setAppsLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/recruiter/jobs/${jobId}/applications`, {
-        cache: "no-store",
-      });
-      const data = (await res.json()) as {
-        applications?: RecruiterApplicationItem[];
-        error?: string;
-      };
-      if (!res.ok) {
-        setError(data.error ?? "Failed to load applications.");
+  const loadApplications = useCallback(
+    async (jobId: string, options?: { force?: boolean }) => {
+      if (!jobId) {
+        setApplications([]);
         return;
       }
-      const list = data.applications ?? [];
-      setApplications(list);
-      setSelectedAppId(list[0]?.id ?? null);
-    } catch {
-      setError(isVi ? "Không thể tải hồ sơ." : "Failed to load applications.");
-    } finally {
-      setAppsLoading(false);
-    }
-  }, [isVi]);
+
+      const cached = applicationsCacheRef.current[jobId];
+      if (!options?.force && cached) {
+        setApplications(cached);
+        setSelectedAppId((prev) =>
+          prev && cached.some((a) => a.id === prev) ? prev : cached[0]?.id ?? null,
+        );
+        return;
+      }
+
+      setAppsLoading(true);
+      setError(null);
+      try {
+        const res = await fetch(`/api/recruiter/jobs/${jobId}/applications`, {
+          cache: "no-store",
+        });
+        const data = (await res.json()) as {
+          applications?: RecruiterApplicationItem[];
+          error?: string;
+        };
+        if (!res.ok) {
+          setError(data.error ?? "Failed to load applications.");
+          return;
+        }
+        const list = data.applications ?? [];
+        applicationsCacheRef.current[jobId] = list;
+        setApplications(list);
+        setSelectedAppId(list[0]?.id ?? null);
+      } catch {
+        setError(isViRef.current ? "Không thể tải hồ sơ." : "Failed to load applications.");
+      } finally {
+        setAppsLoading(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (tab === "applications" && selectedJobId) {
@@ -463,9 +484,13 @@ export function RecruiterDashboard({
         body: JSON.stringify({ status }),
       });
       if (res.ok) {
-        setApplications((prev) =>
-          prev.map((a) => (a.id === appId ? { ...a, status } : a)),
-        );
+        setApplications((prev) => {
+          const next = prev.map((a) => (a.id === appId ? { ...a, status } : a));
+          if (selectedJobId) {
+            applicationsCacheRef.current[selectedJobId] = next;
+          }
+          return next;
+        });
       }
     } finally {
       setUpdatingAppId(null);
@@ -504,7 +529,7 @@ export function RecruiterDashboard({
           ? `Đã sàng lọc AI xong ${count} hồ sơ và xếp hạng lại.`
           : `Screened ${count} candidate(s) and updated ranking.`,
       );
-      await loadApplications(selectedJobId);
+      await loadApplications(selectedJobId, { force: true });
       await loadJobs();
     } catch {
       setError(isVi ? "Lỗi khi chạy AI sàng lọc." : "Failed to run AI screening.");
@@ -585,8 +610,8 @@ export function RecruiterDashboard({
         setError(data.error ?? "Failed to generate interview questions.");
         return;
       }
-      setApplications((prev) =>
-        prev.map((a) =>
+      setApplications((prev) => {
+        const next = prev.map((a) =>
           a.id === appId
             ? {
                 ...a,
@@ -594,8 +619,12 @@ export function RecruiterDashboard({
                 interviewQuestionsLocale: data.locale ?? locale,
               }
             : a,
-        ),
-      );
+        );
+        if (selectedJobId) {
+          applicationsCacheRef.current[selectedJobId] = next;
+        }
+        return next;
+      });
     } catch {
       setError(
         isVi
