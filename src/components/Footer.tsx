@@ -165,14 +165,14 @@ export function Footer() {
         </div>
 
         {/* Copyright Notice */}
-        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-slate-800/90 pt-6 text-xs text-slate-500 sm:flex-row">
+        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-white/15 pt-6 text-xs text-white/80 sm:flex-row">
           <p>
             © {new Date().getFullYear()} CareerGap AI.{" "}
             {isVi
               ? "Bảo lưu mọi quyền."
               : "All rights reserved."}
           </p>
-          <p className="text-slate-400">
+          <p className="text-white/80">
             Ho Chi Minh · Ha Noi · Da Nang
           </p>
         </div>

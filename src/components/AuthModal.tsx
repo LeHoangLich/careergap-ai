@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useModalA11y } from "@/lib/use-modal-a11y";
 import {
   AlertCircle,
   Loader2,
@@ -41,6 +42,9 @@ export function AuthModal({
     devVerificationUrl?: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useModalA11y(isOpen, dialogRef);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -152,11 +156,13 @@ export function AuthModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
         onClick={(event) => event.stopPropagation()}
-        className="relative w-full max-w-md rounded-2xl border border-line bg-card p-6 text-ink shadow-2xl sm:p-7"
+        className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-card p-6 text-ink shadow-2xl sm:p-7"
       >
         <div className="flex items-start justify-between gap-4">
           <div>

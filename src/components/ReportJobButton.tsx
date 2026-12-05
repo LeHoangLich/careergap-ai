@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Flag, X } from "lucide-react";
+import { useModalA11y } from "@/lib/use-modal-a11y";
 
 const REPORT_REASONS = [
   {
@@ -37,6 +38,9 @@ export function ReportJobButton({
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useModalA11y(open, dialogRef);
 
   useEffect(() => {
     setReason(isVi ? REPORT_REASONS[0].vi : REPORT_REASONS[0].en);
@@ -106,11 +110,13 @@ export function ReportJobButton({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
         >
           <div
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="report-job-modal-title"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl"
           >
             <div className="flex items-center justify-between">
               <h3 id="report-job-modal-title" className="text-base font-bold">

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useModalA11y } from "@/lib/use-modal-a11y";
 import {
   AlertCircle,
   CheckCircle2,
@@ -52,6 +53,9 @@ export function ApplyJobModal({
   const { locale, t } = useLanguage();
   const isVi = locale === "vi";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useModalA11y(isOpen, dialogRef);
 
   const [user, setUser] = useState<DemoUser | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
@@ -259,6 +263,8 @@ export function ApplyJobModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="apply-job-modal-title"
@@ -283,7 +289,7 @@ export function ApplyJobModal({
             type="button"
             onClick={onClose}
             disabled={busy}
-            aria-label={t.auth.closeLabel}
+            aria-label={isVi ? "Đóng hộp thoại ứng tuyển" : "Close application dialog"}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-chip hover:text-ink"
           >
             <X className="h-5 w-5" />
