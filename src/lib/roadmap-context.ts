@@ -107,10 +107,74 @@ export function formatRoadmapContextForPrompt(
   ].join(" ");
 }
 
-export function reconcileRoadmapToBudget<T extends { estimatedHours: number }>(
-  roadmap: T[],
-  ctx: RoadmapContext,
+function reconcilePhaseWeeks<T extends { estimatedHours: number; phase?: string }>(
+  milestones: T[],
+  targetWeeks: TargetWeeks,
 ): T[] {
+  const weekRangeRe = /\((?:Weeks?|Tuần)\s*(\d+)(?:\s*[-–—]\s*(\d+))?\)/i;
+  const needsWeekSync = milestones.some((m) => {
+    if (!m.phase) return false;
+    const match = m.phase.match(weekRangeRe);
+    if (!match) return false;
+    const endWeek = Number.parseInt(match[2] ?? match[1], 10);
+    return Number.isFinite(endWeek) && endWeek > targetWeeks;
+  });
+
+  if (!needsWeekSync) {
+    return milestones;
+  }
+
+  const totalHours = milestones.reduce((sum, m) => sum + m.estimatedHours, 0);
+  if (totalHours <= 0) {
+    return milestones;
+  }
+
+  let cursorWeek = 1;
+  return milestones.map((milestone, idx) => {
+    if (!milestone.phase || !weekRangeRe.test(milestone.phase)) {
+      return milestone;
+    }
+
+    const isLast = idx === milestones.length - 1;
+    const isVi = /tuần|giai\s*đoạn/i.test(milestone.phase);
+    const startWeek = Math.min(targetWeeks, cursorWeek);
+    let endWeek: number;
+
+    if (isLast) {
+      endWeek = targetWeeks;
+    } else {
+      const remainingMilestones = milestones.length - idx - 1;
+      const proportionalWeeks = Math.max(
+        1,
+        Math.round((milestone.estimatedHours / totalHours) * targetWeeks),
+      );
+      endWeek = Math.min(
+        targetWeeks - Math.min(remainingMilestones, targetWeeks - startWeek),
+        startWeek + proportionalWeeks - 1,
+      );
+      endWeek = Math.max(startWeek, endWeek);
+    }
+
+    cursorWeek = Math.min(targetWeeks, endWeek + 1);
+    const weekLabel =
+      startWeek === endWeek
+        ? isVi
+          ? `(Tuần ${startWeek})`
+          : `(Week ${startWeek})`
+        : isVi
+          ? `(Tuần ${startWeek}-${endWeek})`
+          : `(Weeks ${startWeek}-${endWeek})`;
+
+    return {
+      ...milestone,
+      phase: milestone.phase.replace(weekRangeRe, weekLabel),
+    };
+  });
+}
+
+export function reconcileRoadmapToBudget<
+  T extends { estimatedHours: number; phase?: string },
+>(roadmap: T[], ctx: RoadmapContext): T[] {
   if (roadmap.length === 0) {
     return [];
   }
@@ -133,7 +197,7 @@ export function reconcileRoadmapToBudget<T extends { estimatedHours: number }>(
     0,
   );
   if (currentTotal <= budget) {
-    return normalized;
+    return reconcilePhaseWeeks(normalized, ctx.targetWeeks);
   }
 
   const minPerMilestone = budget >= normalized.length * 2 ? 2 : 1;
@@ -172,5 +236,5 @@ export function reconcileRoadmapToBudget<T extends { estimatedHours: number }>(
     scaledTotal -= 1;
   }
 
-  return scaled;
+  return reconcilePhaseWeeks(scaled, ctx.targetWeeks);
 }

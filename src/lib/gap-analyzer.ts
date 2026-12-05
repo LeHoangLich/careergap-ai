@@ -160,14 +160,80 @@ const SKILL_DICTIONARY: SkillPatternEntry[] = [
     canonical: "Tester",
     pattern: /(?<![A-Za-z0-9])(?:tester|qa\s+automation|sdet)(?![A-Za-z0-9])/i,
   },
-  { canonical: "Design", pattern: /(?<![A-Za-z0-9])design(?![A-Za-z0-9])/i },
-  { canonical: "Figma", pattern: /(?<![A-Za-z0-9])figma(?![A-Za-z0-9])/i },
   {
-    canonical: "Tailwind CSS",
-    pattern: /(?<![A-Za-z0-9])tailwind(?:\s*css)?(?![A-Za-z0-9])/i,
+    canonical: "Design",
+    pattern:
+      /(?<![A-Za-z0-9])(?:ui\s*\/\s*ux|ux\s+design|ui\s+design|product\s+design|visual\s+design|interaction\s+design|design\s+systems?|(?<!system\s)(?<!api\s)(?<!database\s)(?<!schema\s)(?<!software\s)(?<!architecture\s)(?<!technical\s)(?<!solution\s)(?<!data\s)(?<!service\s)(?<!network\s)(?<!backend\s)(?<!distributed\s)(?<!object-oriented\s)(?<!low-level\s)(?<!high-level\s)design)(?![A-Za-z0-9])/i,
   },
+  { canonical: "Figma", pattern: /(?<![A-Za-z0-9])figma(?![A-Za-z0-9])/i },
+  { canonical: "Tailwind CSS", pattern: /(?<![A-Za-z0-9])tailwind(?:\s*css)?(?![A-Za-z0-9])/i },
   { canonical: "MLOps", pattern: /(?<![A-Za-z0-9])mlops(?![A-Za-z0-9])/i },
   { canonical: "DevSecOps", pattern: /(?<![A-Za-z0-9])devsecops(?![A-Za-z0-9])/i },
+  // Mobile
+  { canonical: "Flutter", pattern: /(?<![A-Za-z0-9])flutter(?![A-Za-z0-9])/i },
+  { canonical: "React Native", pattern: /(?<![A-Za-z0-9])react\s+native(?![A-Za-z0-9])/i },
+  { canonical: "Swift", pattern: /(?<![A-Za-z0-9])swift(?![A-Za-z0-9])/i },
+  { canonical: "Kotlin", pattern: /(?<![A-Za-z0-9])kotlin(?![A-Za-z0-9])/i },
+  { canonical: "Dart", pattern: /(?<![A-Za-z0-9])dart(?![A-Za-z0-9])/i },
+  { canonical: "Android", pattern: /(?<![A-Za-z0-9])android(?![A-Za-z0-9])/i },
+  { canonical: "iOS", pattern: /(?<![A-Za-z0-9])ios(?![A-Za-z0-9])/i },
+  // Additional Backend & Web
+  { canonical: "PHP", pattern: /(?<![A-Za-z0-9])php(?![A-Za-z0-9])/i },
+  { canonical: "Laravel", pattern: /(?<![A-Za-z0-9])laravel(?![A-Za-z0-9])/i },
+  { canonical: "Ruby", pattern: /(?<![A-Za-z0-9])ruby(?![A-Za-z0-9])/i },
+  { canonical: "Ruby on Rails", pattern: /(?<![A-Za-z0-9])ruby\s+on\s+rails(?![A-Za-z0-9])/i },
+  { canonical: "NestJS", pattern: /(?<![A-Za-z0-9])nestjs(?![A-Za-z0-9])/i },
+  { canonical: "Express", pattern: /(?<![A-Za-z0-9])express(?:\.?js)?(?![A-Za-z0-9])/i },
+  { canonical: "Django", pattern: /(?<![A-Za-z0-9])django(?![A-Za-z0-9])/i },
+  { canonical: "FastAPI", pattern: /(?<![A-Za-z0-9])fastapi(?![A-Za-z0-9])/i },
+  { canonical: "Flask", pattern: /(?<![A-Za-z0-9])flask(?![A-Za-z0-9])/i },
+  { canonical: "Symfony", pattern: /(?<![A-Za-z0-9])symfony(?![A-Za-z0-9])/i },
+  { canonical: "Elixir", pattern: /(?<![A-Za-z0-9])elixir(?![A-Za-z0-9])/i },
+  { canonical: "Scala", pattern: /(?<![A-Za-z0-9])scala(?![A-Za-z0-9])/i },
+  // Frontend
+  { canonical: "HTML", pattern: /(?<![A-Za-z0-9])html5?(?![A-Za-z0-9])/i },
+  { canonical: "CSS", pattern: /(?<![A-Za-z0-9])css3?(?![A-Za-z0-9])/i },
+  { canonical: "Sass", pattern: /(?<![A-Za-z0-9])(?:sass|scss)(?![A-Za-z0-9])/i },
+  { canonical: "Svelte", pattern: /(?<![A-Za-z0-9])svelte(?![A-Za-z0-9])/i },
+  { canonical: "Redux", pattern: /(?<![A-Za-z0-9])redux(?![A-Za-z0-9])/i },
+  { canonical: "Webpack", pattern: /(?<![A-Za-z0-9])webpack(?![A-Za-z0-9])/i },
+  { canonical: "Vite", pattern: /(?<![A-Za-z0-9])vite(?![A-Za-z0-9])/i },
+  // Data, Messaging & ORM
+  { canonical: "Elasticsearch", pattern: /(?<![A-Za-z0-9])elasticsearch(?![A-Za-z0-9])/i },
+  { canonical: "RabbitMQ", pattern: /(?<![A-Za-z0-9])rabbitmq(?![A-Za-z0-9])/i },
+  { canonical: "gRPC", pattern: /(?<![A-Za-z0-9])grpc(?![A-Za-z0-9])/i },
+  { canonical: "WebSocket", pattern: /(?<![A-Za-z0-9])websockets?(?![A-Za-z0-9])/i },
+  { canonical: "Prisma", pattern: /(?<![A-Za-z0-9])prisma(?![A-Za-z0-9])/i },
+  { canonical: "Apache Spark", pattern: /(?<![A-Za-z0-9])(?:apache\s+)?spark(?![A-Za-z0-9])/i },
+  { canonical: "Airflow", pattern: /(?<![A-Za-z0-9])airflow(?![A-Za-z0-9])/i },
+  { canonical: "Snowflake", pattern: /(?<![A-Za-z0-9])snowflake(?![A-Za-z0-9])/i },
+  { canonical: "dbt", pattern: /(?<![A-Za-z0-9])dbt(?![A-Za-z0-9])/i },
+  { canonical: "Power BI", pattern: /(?<![A-Za-z0-9])power\s*bi(?![A-Za-z0-9])/i },
+  // AI / ML
+  { canonical: "TensorFlow", pattern: /(?<![A-Za-z0-9])tensorflow(?![A-Za-z0-9])/i },
+  { canonical: "Scikit-learn", pattern: /(?<![A-Za-z0-9])scikit-learn(?![A-Za-z0-9])/i },
+  { canonical: "LangChain", pattern: /(?<![A-Za-z0-9])langchain(?![A-Za-z0-9])/i },
+  { canonical: "RAG", pattern: /(?<![A-Za-z0-9])rag(?![A-Za-z0-9])/i },
+  { canonical: "Hugging Face", pattern: /(?<![A-Za-z0-9])hugging\s*face(?![A-Za-z0-9])/i },
+  { canonical: "OpenAI", pattern: /(?<![A-Za-z0-9])openai(?![A-Za-z0-9])/i },
+  // DevOps / Cloud / Infra
+  { canonical: "Terraform", pattern: /(?<![A-Za-z0-9])terraform(?![A-Za-z0-9])/i },
+  { canonical: "Ansible", pattern: /(?<![A-Za-z0-9])ansible(?![A-Za-z0-9])/i },
+  { canonical: "Helm", pattern: /(?<![A-Za-z0-9])helm(?![A-Za-z0-9])/i },
+  { canonical: "Jenkins", pattern: /(?<![A-Za-z0-9])jenkins(?![A-Za-z0-9])/i },
+  { canonical: "GitHub Actions", pattern: /(?<![A-Za-z0-9])github\s+actions(?![A-Za-z0-9])/i },
+  { canonical: "Nginx", pattern: /(?<![A-Za-z0-9])nginx(?![A-Za-z0-9])/i },
+  { canonical: "Prometheus", pattern: /(?<![A-Za-z0-9])prometheus(?![A-Za-z0-9])/i },
+  { canonical: "Grafana", pattern: /(?<![A-Za-z0-9])grafana(?![A-Za-z0-9])/i },
+  { canonical: "Datadog", pattern: /(?<![A-Za-z0-9])datadog(?![A-Za-z0-9])/i },
+  // Testing & Security
+  { canonical: "Playwright", pattern: /(?<![A-Za-z0-9])playwright(?![A-Za-z0-9])/i },
+  { canonical: "Cypress", pattern: /(?<![A-Za-z0-9])cypress(?![A-Za-z0-9])/i },
+  { canonical: "Selenium", pattern: /(?<![A-Za-z0-9])selenium(?![A-Za-z0-9])/i },
+  { canonical: "Jest", pattern: /(?<![A-Za-z0-9])jest(?![A-Za-z0-9])/i },
+  { canonical: "Vitest", pattern: /(?<![A-Za-z0-9])vitest(?![A-Za-z0-9])/i },
+  { canonical: "OAuth", pattern: /(?<![A-Za-z0-9])oauth2?(?![A-Za-z0-9])/i },
+  { canonical: "JWT", pattern: /(?<![A-Za-z0-9])jwt(?![A-Za-z0-9])/i },
 ];
 
 const CANONICAL_BY_LOWER = new Map<string, SkillPatternEntry>(
@@ -408,6 +474,37 @@ function deduplicateSkills(skills: string[]): string[] {
   return output;
 }
 
+const NEGATION_PREFIX_REGEX =
+  /(?<![A-Za-z0-9])(?:no\s+(?:prior\s+)?(?:experience|knowledge|exposure|background|hands[- ]on)|never\s+(?:used|worked)|haven'?t\s+(?:used|worked)|have\s+not\s+(?:used|worked)|without\s+(?:any\s+)?(?:experience\s+(?:in|with)\s+)?|not\s+(?:familiar|experienced|proficient)|lack(?:s|ing)?\s+(?:experience\s+(?:in|with)\s+)?|chưa\s+(?:có\s+kinh\s+nghiệm|từng\s+(?:dùng|làm|sử\s+dụng)|sử\s+dụng|biết|làm\s+việc)|không\s+(?:có\s+kinh\s+nghiệm|biết|dùng|sử\s+dụng))(?![A-Za-z0-9])/i;
+
+function isClauseNegatedForSkill(clause: string, matchIndex: number): boolean {
+  const before = clause.slice(Math.max(0, matchIndex - 80), matchIndex);
+  const recentSegment = before.split(/[,;()]|\band\b|\bvà\b/i).pop() ?? before;
+  return NEGATION_PREFIX_REGEX.test(recentSegment);
+}
+
+/**
+ * Returns true if `skill` appears in `cvText` outside of a negated clause
+ * (e.g., ignores "No experience with Kubernetes" or "Chưa từng dùng AWS").
+ */
+export function hasPositiveSkillInText(skill: string, cvText: string): boolean {
+  if (!cvText || !cvText.trim()) {
+    return false;
+  }
+  const skillPattern = buildSkillRegex(skill);
+  const clauses = cvText.split(/(?:\.(?=\s|$)|[!?;\n\r•]+)/);
+  for (const clause of clauses) {
+    const match = skillPattern.exec(clause);
+    if (!match || match.index === undefined) {
+      continue;
+    }
+    if (!isClauseNegatedForSkill(clause, match.index)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function extractSkillsFromText(cvText: string): string[] {
   if (!cvText || !cvText.trim()) {
     return [];
@@ -415,7 +512,7 @@ export function extractSkillsFromText(cvText: string): string[] {
 
   const found: string[] = [];
   for (const entry of SKILL_DICTIONARY) {
-    if (entry.pattern.test(cvText)) {
+    if (hasPositiveSkillInText(entry.canonical, cvText)) {
       found.push(entry.canonical);
     }
   }
@@ -456,7 +553,7 @@ function isSkillWeakInCv(skill: string, cvText: string): boolean {
   }
 
   const skillPattern = buildSkillRegex(skill);
-  const clauses = cvText.split(/[.!?\n\r;•]+/);
+  const clauses = cvText.split(/(?:\.(?=\s|$)|[!?;\n\r•]+)/);
 
   for (const clause of clauses) {
     const match = skillPattern.exec(clause);
@@ -904,7 +1001,7 @@ function extractEvidenceClause(
   locale: "en" | "vi",
 ): string {
   const skillPattern = buildSkillRegex(skill);
-  const clauses = cvText.split(/[.!?\n\r;•]+/);
+  const clauses = cvText.split(/(?:\.(?=\s|$)|[!?;\n\r•]+)/);
   for (const clause of clauses) {
     if (skillPattern.test(clause)) {
       const trimmed = clause.trim();
@@ -963,6 +1060,32 @@ function resolveRequiredSkillEntries(
   return fallback.map((skill) => ({ skill, category: "must_have" as const }));
 }
 
+function buildDeterministicSummary(params: {
+  targetRole: string;
+  matchScore: number;
+  matchedSkills: string[];
+  weakSkills: string[];
+  missingSkills: string[];
+  requiredCount: number;
+  roadmapCount: number;
+  locale: "en" | "vi";
+}): string {
+  const {
+    targetRole,
+    matchScore,
+    matchedSkills,
+    weakSkills,
+    missingSkills,
+    requiredCount,
+    roadmapCount,
+    locale,
+  } = params;
+
+  return locale === "vi"
+    ? `Hồ sơ của bạn đạt độ phù hợp ${matchScore}% cho vị trí ${targetRole}. Bạn đã đáp ứng tốt ${matchedSkills.length}/${requiredCount} kỹ năng cốt lõi${matchedSkills.length > 0 ? ` (${matchedSkills.join(", ")})` : ""}${weakSkills.length > 0 ? `, cần củng cố chiều sâu thực chiến cho ${weakSkills.join(", ")}` : ""}${missingSkills.length > 0 ? ` và ưu tiên bổ sung ${missingSkills.join(", ")} theo lộ trình ${roadmapCount} giai đoạn bên dưới.` : ". Hãy tập trung nâng tầm thiết kế hệ thống để sẵn sàng bứt phá ở vòng phỏng vấn."}`
+    : `Your profile achieves a ${matchScore}% match for ${targetRole}. You solidly cover ${matchedSkills.length} of ${requiredCount} core requirements${matchedSkills.length > 0 ? ` (${matchedSkills.join(", ")})` : ""}${weakSkills.length > 0 ? `, should deepen production proficiency in ${weakSkills.join(", ")}` : ""}${missingSkills.length > 0 ? `, and should prioritize closing gaps in ${missingSkills.join(", ")} across the ${roadmapCount}-phase roadmap below.` : ". Focus on system design depth and measurable impact metrics for top-tier interviews."}`;
+}
+
 export function analyzeGapMock(
   input: GapAnalysisInput,
   fallbackReason: "no_api_key" | "provider_error" = "no_api_key",
@@ -994,7 +1117,7 @@ export function analyzeGapMock(
       );
       const lower = reqSkill.toLowerCase();
       const hasSkill =
-        candidateLowerSet.has(lower) || buildSkillRegex(reqSkill).test(cvText);
+        candidateLowerSet.has(lower) || hasPositiveSkillInText(reqSkill, cvText);
 
       if (!hasSkill) {
         return {
@@ -1052,10 +1175,16 @@ export function analyzeGapMock(
     ? reconcileRoadmapToBudget(rawRoadmap, input.roadmapContext)
     : rawRoadmap;
 
-  const summary =
-    locale === "vi"
-      ? `Hồ sơ của bạn đạt độ phù hợp ${scored.matchScore}% cho vị trí ${input.targetRole}. Bạn đã đáp ứng tốt ${scored.matchedSkills.length}/${effectiveRequired.length} kỹ năng cốt lõi${scored.matchedSkills.length > 0 ? ` (${scored.matchedSkills.join(", ")})` : ""}${scored.weakSkills.length > 0 ? `, cần củng cố chiều sâu thực chiến cho ${scored.weakSkills.join(", ")}` : ""}${scored.missingSkills.length > 0 ? ` và ưu tiên bổ sung ${scored.missingSkills.join(", ")} theo lộ trình ${roadmap.length} giai đoạn bên dưới.` : ". Hãy tập trung nâng tầm thiết kế hệ thống để sẵn sàng bứt phá ở vòng phỏng vấn."}`
-      : `Your profile achieves a ${scored.matchScore}% match for ${input.targetRole}. You solidly cover ${scored.matchedSkills.length} of ${effectiveRequired.length} core requirements${scored.matchedSkills.length > 0 ? ` (${scored.matchedSkills.join(", ")})` : ""}${scored.weakSkills.length > 0 ? `, should deepen production proficiency in ${scored.weakSkills.join(", ")}` : ""}${scored.missingSkills.length > 0 ? `, and should prioritize closing gaps in ${scored.missingSkills.join(", ")} across the ${roadmap.length}-phase roadmap below.` : ". Focus on system design depth and measurable impact metrics for top-tier interviews."}`;
+  const summary = buildDeterministicSummary({
+    targetRole: input.targetRole,
+    matchScore: scored.matchScore,
+    matchedSkills: scored.matchedSkills,
+    weakSkills: scored.weakSkills,
+    missingSkills: scored.missingSkills,
+    requiredCount: effectiveRequired.length,
+    roadmapCount: roadmap.length,
+    locale,
+  });
 
   return {
     ...scored,
@@ -1196,6 +1325,8 @@ function mapLlmResult(
     }
   }
 
+  let overriddenCount = 0;
+
   const lockedAssessments: SkillAssessment[] = requiredEntries.map(
     ({ skill: reqSkill, category }) => {
       const lower = reqSkill.toLowerCase();
@@ -1228,15 +1359,19 @@ function mapLlmResult(
           : "";
       const inExplicitSkills = explicitSkillsLower.has(lower);
       const regexInCv =
-        cvText.trim().length > 0 && buildSkillRegex(reqSkill).test(cvText);
+        cvText.trim().length > 0 && hasPositiveSkillInText(reqSkill, cvText);
       const quoteInCv =
         trimmedQuote.length > 0 &&
         cvText.length > 0 &&
-        cvText.includes(trimmedQuote);
+        cvText.includes(trimmedQuote) &&
+        !NEGATION_PREFIX_REGEX.test(trimmedQuote);
 
       const hasEvidence = inExplicitSkills || regexInCv || quoteInCv;
 
       if (!hasEvidence) {
+        if (llmItem.candidateLevel > 0) {
+          overriddenCount += 1;
+        }
         return {
           skill: reqSkill,
           category,
@@ -1267,16 +1402,33 @@ function mapLlmResult(
   const roadmap = input.roadmapContext
     ? reconcileRoadmapToBudget(sanitizedRoadmap, input.roadmapContext)
     : sanitizedRoadmap;
+  const summary =
+    overriddenCount > 0
+      ? buildDeterministicSummary({
+          targetRole: input.targetRole,
+          matchScore: scored.matchScore,
+          matchedSkills: scored.matchedSkills,
+          weakSkills: scored.weakSkills,
+          missingSkills: scored.missingSkills,
+          requiredCount: requiredEntries.length,
+          roadmapCount: roadmap.length,
+          locale,
+        })
+      : object.summary;
   return {
     ...scored,
     extractedCvSkills:
       object.extractedCvSkills.length > 0
         ? deduplicateSkills([
             ...extractedCvSkills,
-            ...object.extractedCvSkills,
+            ...object.extractedCvSkills.filter((skill) =>
+              !cvText.trim() ||
+              !buildSkillRegex(skill).test(cvText) ||
+              hasPositiveSkillInText(skill, cvText),
+            ),
           ])
         : extractedCvSkills,
-    summary: object.summary,
+    summary,
     roadmap,
     provider,
     fallbackReason: null,

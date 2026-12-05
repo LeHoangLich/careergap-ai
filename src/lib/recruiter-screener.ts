@@ -4,7 +4,11 @@ import {
   parseCvMock,
   type ParsedCvProfile,
 } from "@/lib/cv-parser";
-import { extractSkillsFromText, type GapAiProvider } from "@/lib/gap-analyzer";
+import {
+  extractSkillsFromText,
+  hasPositiveSkillInText,
+  type GapAiProvider,
+} from "@/lib/gap-analyzer";
 import type { Locale } from "@/lib/i18n";
 import {
   generateStructuredObject,
@@ -123,7 +127,7 @@ function hasSkillEvidence(
   if (parsedCvSkills.some((s) => s.trim().toLowerCase() === lower)) {
     return true;
   }
-  return buildSkillRegex(skill).test(cvText);
+  return hasPositiveSkillInText(skill, cvText);
 }
 
 function extractEvidenceClause(
@@ -377,6 +381,8 @@ export async function screenCandidateForJob(input: {
       }
     }
 
+    let overriddenCount = 0;
+
     const gatedAssessments: SkillAssessment[] = finalRequired.map(
       (reqSkill) => {
         const llmItem = llmByLower.get(reqSkill.trim().toLowerCase());
@@ -390,6 +396,9 @@ export async function screenCandidateForJob(input: {
           !llmItem ||
           !hasSkillEvidence(reqSkill, input.cvText, parsedCv.skills)
         ) {
+          if (llmItem && llmItem.candidateLevel > 0) {
+            overriddenCount += 1;
+          }
           return {
             skill: reqSkill,
             category: llmItem?.category ?? "must_have",
@@ -413,14 +422,23 @@ export async function screenCandidateForJob(input: {
     );
 
     const scored = computeDeterministicScore(gatedAssessments);
+    const recommendation = deriveRecommendation(scored.matchScore);
+    const recLabel = formatRecommendationLabel(recommendation, locale);
+    const syncedSummary =
+      overriddenCount > 0
+        ? locale === "vi"
+          ? `Đánh giá tuyển dụng (${recLabel} — ${scored.matchScore}%): Ứng viên đáp ứng ${scored.matchedSkills.length}/${finalRequired.length} kỹ năng yêu cầu cho vị trí ${input.targetRole}${scored.matchedSkills.length > 0 ? ` (${scored.matchedSkills.join(", ")})` : ""}${scored.weakSkills.length > 0 ? `; cần kiểm tra thêm chiều sâu thực tế ở ${scored.weakSkills.join(", ")}` : ""}${scored.missingSkills.length > 0 ? `; chưa có bằng chứng về ${scored.missingSkills.join(", ")}` : ""}.`
+          : `Hiring assessment (${recLabel} — ${scored.matchScore}%): Candidate satisfies ${scored.matchedSkills.length}/${finalRequired.length} required skills for ${input.targetRole}${scored.matchedSkills.length > 0 ? ` (${scored.matchedSkills.join(", ")})` : ""}${scored.weakSkills.length > 0 ? `; probe production depth on ${scored.weakSkills.join(", ")}` : ""}${scored.missingSkills.length > 0 ? `; no CV evidence for ${scored.missingSkills.join(", ")}` : ""}.`
+        : llmResult.object.summary;
+
     return {
       matchScore: scored.matchScore,
       matchedSkills: scored.matchedSkills,
       weakSkills: scored.weakSkills,
       missingSkills: scored.missingSkills,
       skillAssessments: scored.skillAssessments,
-      summary: llmResult.object.summary,
-      recommendation: deriveRecommendation(scored.matchScore),
+      summary: syncedSummary,
+      recommendation,
       provider: llmResult.provider,
       locale,
     };

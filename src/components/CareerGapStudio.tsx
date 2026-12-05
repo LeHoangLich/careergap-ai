@@ -22,8 +22,11 @@ import {
   Loader2,
   Plus,
   Quote,
+  RotateCcw,
   Sparkles,
   Target,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
   Upload,
   Wand2,
@@ -86,6 +89,7 @@ export interface StudioAnalysisRecord
   currentSkills: string[];
   completedActions?: string[];
   cvText?: string;
+  jdText?: string;
   skillAssessments?: SkillAssessment[];
   totalGapHours?: number;
   cached?: boolean;
@@ -408,6 +412,9 @@ export function CareerGapStudio({
   const [rewriteError, setRewriteError] = useState<string | null>(null);
   const [rewriteProvider, setRewriteProvider] = useState<string | null>(null);
   const [copiedBulletIdx, setCopiedBulletIdx] = useState<number | null>(null);
+  const [aiFeedbackById, setAiFeedbackById] = useState<
+    Record<string, "helpful" | "inaccurate" | "submitting">
+  >({});
 
   useEffect(() => {
     setRewriteSuggestions([]);
@@ -417,6 +424,7 @@ export function CareerGapStudio({
   }, [activeAnalysis?.id]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const formTopRef = useRef<HTMLFormElement | null>(null);
   const resultsTopRef = useRef<HTMLDivElement | null>(null);
   const userEditedSkillsRef = useRef<boolean>(false);
   const checkedActionsRef = useRef<Record<string, boolean>>({});
@@ -1000,6 +1008,77 @@ export function CareerGapStudio({
     }
   };
 
+  const handleEditFromHistory = (item: StudioAnalysisRecord) => {
+    setErrorMessage(null);
+    setParsedCv(null);
+    setCvParseError(null);
+    if (typeof item.cvText === "string") {
+      setCvText(item.cvText);
+    }
+    if (Array.isArray(item.currentSkills)) {
+      userEditedSkillsRef.current = true;
+      setCurrentSkills(item.currentSkills);
+    }
+    if (item.roadmapContext) {
+      setRoadmapContext(item.roadmapContext);
+    }
+
+    const matchedJob = item.jobId
+      ? jobs.find((j) => j.id === item.jobId || j.slug === item.job?.slug)
+      : undefined;
+    if (matchedJob) {
+      setTargetMode("job");
+      setSelectedJobSlug(matchedJob.slug);
+    } else {
+      setTargetMode("custom");
+      setCustomRole(item.targetRole);
+      setTargetLevel(normalizeCareerLevel(item.targetLevel));
+      setJdText(item.jdText ?? "");
+    }
+
+    formTopRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
+
+  const handleAiFeedback = async (
+    analysis: StudioAnalysisRecord,
+    sentiment: "helpful" | "inaccurate",
+  ) => {
+    const current = aiFeedbackById[analysis.id];
+    if (current) return;
+
+    setAiFeedbackById((prev) => ({ ...prev, [analysis.id]: "submitting" }));
+    try {
+      const res = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: "AI Analysis Quality",
+          email: "ai-feedback@careergapai.vn",
+          rating: sentiment === "helpful" ? 5 : 1,
+          detail: `[analysis:${analysis.id}] ${analysis.targetRole} (${analysis.provider}, ${analysis.matchScore}%) - ${sentiment}`,
+        }),
+      });
+      if (res.ok) {
+        setAiFeedbackById((prev) => ({ ...prev, [analysis.id]: sentiment }));
+      } else {
+        setAiFeedbackById((prev) => {
+          const next = { ...prev };
+          delete next[analysis.id];
+          return next;
+        });
+      }
+    } catch {
+      setAiFeedbackById((prev) => {
+        const next = { ...prev };
+        delete next[analysis.id];
+        return next;
+      });
+    }
+  };
+
   const toggleActionItem = (key: string) => {
     if (!activeAnalysis) return;
     const analysisId = activeAnalysis.id;
@@ -1293,6 +1372,7 @@ export function CareerGapStudio({
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
           {/* LEFT PANEL: Candidate Profile & Target Role Input (5 cols) */}
           <form
+            ref={formTopRef}
             onSubmit={handleAnalyzeSubmit}
             noValidate
             className="space-y-6 lg:col-span-5"
@@ -1797,6 +1877,9 @@ export function CareerGapStudio({
                   value={cvText}
                   onChange={(e) => {
                     setCvText(e.target.value);
+                    if (parsedCv) {
+                      setParsedCv(null);
+                    }
                     setErrorMessage(null);
                   }}
                   placeholder={t.careerGap.pasteCvPlaceholder}
@@ -2224,7 +2307,7 @@ export function CareerGapStudio({
             >
               {isAnalyzing ? (
                 <>
-                  <Loader2 className="h-5 w-5 animate-spin text-white" />
+                  <Loader2 className="h-5 w-5 animate-spin text-brand-700" />
                   <span>
                     {isVi
                       ? "Đang phân tích CV & tạo lộ trình AI..."
@@ -2411,6 +2494,39 @@ export function CareerGapStudio({
                   </div>
 
                   <div className="p-6">
+                    {activeAnalysis.provider === "mock" && (
+                      <div
+                        role="status"
+                        className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300/70 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+                      >
+                        <div className="flex items-start gap-2">
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                          <span>
+                            {activeAnalysis.fallbackReason === "provider_error"
+                              ? isVi
+                                ? "AI provider tạm thời gián đoạn — kết quả này đang dùng bộ chấm điểm xác định theo Rubric."
+                                : "AI provider was temporarily unavailable — showing deterministic Rubric fallback."
+                              : isVi
+                                ? "Đang chạy chế độ Ước lượng Offline theo Rubric (chưa cấu hình LLM API key)."
+                                : "Running in Offline Deterministic Rubric mode (no external LLM key configured)."}
+                          </span>
+                        </div>
+                        {activeAnalysis.fallbackReason === "provider_error" && (
+                          <button
+                            type="button"
+                            onClick={() => formTopRef.current?.requestSubmit()}
+                            disabled={isAnalyzing}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-900 px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-amber-800 disabled:opacity-50"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            <span>
+                              {isVi ? "Thử lại với AI" : "Retry with AI"}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+
                     <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
                       {/* Circular SVG Progress Ring (0-100%) */}
                       <div className="relative flex h-36 w-36 shrink-0 items-center justify-center">
@@ -2517,6 +2633,54 @@ export function CareerGapStudio({
                           </div>
                         )}
                       </div>
+                    </div>
+
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-xs">
+                      <span className="font-medium text-muted">
+                        {isVi
+                          ? "Đánh giá AI này có chính xác & hữu ích với bạn không?"
+                          : "Was this AI analysis accurate and helpful?"}
+                      </span>
+                      {aiFeedbackById[activeAnalysis.id] === "helpful" ||
+                      aiFeedbackById[activeAnalysis.id] === "inaccurate" ? (
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-success">
+                          <Check className="h-3.5 w-3.5" />
+                          <span>
+                            {isVi
+                              ? "Cảm ơn phản hồi của bạn!"
+                              : "Thanks for your feedback!"}
+                          </span>
+                        </span>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={
+                              aiFeedbackById[activeAnalysis.id] === "submitting"
+                            }
+                            onClick={() =>
+                              void handleAiFeedback(activeAnalysis, "helpful")
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 font-semibold text-ink-2 transition-colors hover:border-success/40 hover:bg-success-soft hover:text-success disabled:opacity-50"
+                          >
+                            <ThumbsUp className="h-3.5 w-3.5" />
+                            <span>{isVi ? "Chính xác" : "Helpful"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={
+                              aiFeedbackById[activeAnalysis.id] === "submitting"
+                            }
+                            onClick={() =>
+                              void handleAiFeedback(activeAnalysis, "inaccurate")
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 font-semibold text-ink-2 transition-colors hover:border-danger/40 hover:bg-danger-soft hover:text-danger-ink disabled:opacity-50"
+                          >
+                            <ThumbsDown className="h-3.5 w-3.5" />
+                            <span>{isVi ? "Chưa đúng" : "Needs work"}</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </section>
@@ -2774,6 +2938,16 @@ export function CareerGapStudio({
                           </span>
                         </div>
                       </div>
+
+                      {typeof activeAnalysis.totalGapHours === "number" &&
+                        totalRoadmapHours > 0 &&
+                        activeAnalysis.totalGapHours > totalRoadmapHours && (
+                          <p className="mt-2 text-xs text-muted">
+                            {isVi
+                              ? `Tổng thời lượng cần bù đắp toàn diện là ${activeAnalysis.totalGapHours}h; lộ trình bên dưới ưu tiên cô đọng trong ${totalRoadmapHours}h theo quỹ thời gian bạn đã chọn.`
+                              : `Full skill-gap estimate is ${activeAnalysis.totalGapHours}h; the roadmap below prioritizes the highest-impact ${totalRoadmapHours}h within your study budget.`}
+                          </p>
+                        )}
 
                       <div className="mt-4 space-y-3">
                         {activeAnalysis.skillAssessments.map((item) => {
@@ -3264,7 +3438,7 @@ export function CareerGapStudio({
                               </span>
                               <span>•</span>
                               <span className="font-medium text-brand-700">
-                                {getProviderLabel(item.provider)}
+                                {getProviderLabel(item.provider, isVi)}
                               </span>
                             </div>
                           </div>
@@ -3276,6 +3450,24 @@ export function CareerGapStudio({
                               {item.matchScore}%
                             </span>
                           </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleEditFromHistory(item)}
+                          title={
+                            isVi
+                              ? "Nạp lại vào biểu mẫu để chỉnh sửa & phân tích lại"
+                              : "Load into form to edit & re-analyze"
+                          }
+                          aria-label={
+                            isVi
+                              ? `Nạp lại ${item.targetRole} để chỉnh sửa`
+                              : `Load ${item.targetRole} into form`
+                          }
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-brand-50 hover:text-brand-700"
+                        >
+                          <RotateCcw className="h-4 w-4" />
                         </button>
 
                         <button
