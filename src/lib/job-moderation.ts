@@ -1,7 +1,9 @@
-import { generateObject } from "ai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createOpenAI } from "@ai-sdk/openai";
 import { z } from "zod";
+import {
+  generateStructuredObject,
+  PROMPT_INJECTION_GUARD,
+  wrapUntrustedContent,
+} from "@/lib/llm-client";
 
 const BANNED_JOB_KEYWORDS = [
   "đặt cọc",
@@ -98,55 +100,26 @@ export async function assessJobModerationRisk(
     };
   }
 
-  const prompt = [
+  const system = [
     "You are a Trust & Safety reviewer for an IT job board.",
-    "Determine if the following job posting shows clear signs of recruitment scam, advance-fee fraud, MLM/pyramid recruiting, or requesting money/deposits from applicants.",
+    PROMPT_INJECTION_GUARD,
+    "Determine if the job posting shows clear signs of recruitment scam, advance-fee fraud, MLM/pyramid recruiting, or requesting money/deposits from applicants.",
     "Legitimate IT job postings with competitive salaries or standard benefits MUST have isSuspicious: false.",
-    `Job Posting Content:\n${text.slice(0, 4000)}`,
-  ].join("\n\n");
+  ].join("\n");
+
+  const prompt = `Job Posting Content:\n${wrapUntrustedContent("untrusted_job_posting", text, 4000)}`;
 
   try {
-    const abortSignal = AbortSignal.timeout(4000);
-    let result: z.infer<typeof semanticModerationSchema> | null = null;
-
-    if (deepseekKey) {
-      const deepseek = createOpenAI({
-        apiKey: deepseekKey,
-        baseURL:
-          process.env.DEEPSEEK_BASE_URL?.trim() || "https://api.deepseek.com",
-        compatibility: "compatible",
-      });
-      const modelName = process.env.DEEPSEEK_MODEL?.trim() || "deepseek-chat";
-      const { object } = await generateObject({
-        model: deepseek(modelName),
-        mode: "json",
-        schema: semanticModerationSchema,
-        prompt,
-        maxRetries: 0,
-        abortSignal,
-      });
-      result = object;
-    } else if (geminiKey) {
-      const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-      const { object } = await generateObject({
-        model: google("gemini-2.0-flash"),
-        schema: semanticModerationSchema,
-        prompt,
-        maxRetries: 0,
-        abortSignal,
-      });
-      result = object;
-    } else if (openAiKey) {
-      const openai = createOpenAI({ apiKey: openAiKey });
-      const { object } = await generateObject({
-        model: openai("gpt-4o-mini"),
-        schema: semanticModerationSchema,
-        prompt,
-        maxRetries: 0,
-        abortSignal,
-      });
-      result = object;
-    }
+    const llmResult = await generateStructuredObject({
+      schema: semanticModerationSchema,
+      system,
+      prompt,
+      temperature: 0,
+      maxTokens: 400,
+      timeoutMs: 4000,
+      logTag: "job-moderation",
+    });
+    const result = llmResult?.object ?? null;
 
     if (result?.isSuspicious) {
       const signals = result.matchedSignals

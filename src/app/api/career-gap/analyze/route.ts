@@ -217,6 +217,12 @@ export async function POST(request: Request) {
       : (job?.title ?? "");
 
   const cvText = typeof body.cvText === "string" ? body.cvText : "";
+  if (cvText.length > 20000) {
+    return NextResponse.json(
+      { error: "CV text must be at most 20000 characters." },
+      { status: 400 },
+    );
+  }
   const currentSkills = Array.isArray(body.currentSkills)
     ? body.currentSkills
         .filter((item): item is string => typeof item === "string")
@@ -244,6 +250,12 @@ export async function POST(request: Request) {
       : [];
 
   const jdText = typeof body.jdText === "string" ? body.jdText.trim() : "";
+  if (jdText.length > 15000) {
+    return NextResponse.json(
+      { error: "Job description must be at most 15000 characters." },
+      { status: 400 },
+    );
+  }
   const mustHaveSkills = Array.isArray(body.mustHaveSkills)
     ? body.mustHaveSkills
         .filter((item): item is string => typeof item === "string")
@@ -300,9 +312,15 @@ export async function POST(request: Request) {
     const [ownCached, sharedCached] = await Promise.all([
       prisma.careerGapAnalysis.findFirst({
         where: user
-          ? { inputHash, userId: user.id, createdAt: { gte: sevenDaysAgo } }
+          ? {
+              inputHash,
+              provider: activeProvider,
+              userId: user.id,
+              createdAt: { gte: sevenDaysAgo },
+            }
           : {
               inputHash,
+              provider: activeProvider,
               userId: null,
               sessionId: anonSessionId,
               createdAt: { gte: sevenDaysAgo },
@@ -310,7 +328,11 @@ export async function POST(request: Request) {
         orderBy: { createdAt: "desc" },
       }),
       prisma.careerGapAnalysis.findFirst({
-        where: { inputHash, createdAt: { gte: sevenDaysAgo } },
+        where: {
+          inputHash,
+          provider: activeProvider,
+          createdAt: { gte: sevenDaysAgo },
+        },
         orderBy: { createdAt: "desc" },
       }),
     ]);
@@ -461,7 +483,7 @@ export async function POST(request: Request) {
         summary: result.summary,
         roadmap: JSON.stringify(result.roadmap),
         provider: result.provider,
-        inputHash,
+        inputHash: result.fallbackReason === "provider_error" ? null : inputHash,
       },
     });
 

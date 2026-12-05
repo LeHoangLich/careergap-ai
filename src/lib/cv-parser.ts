@@ -1,9 +1,11 @@
-import { generateObject } from "ai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createOpenAI } from "@ai-sdk/openai";
 import { z } from "zod";
 import { extractSkillsFromText, type GapAiProvider } from "@/lib/gap-analyzer";
 import type { Locale } from "@/lib/i18n";
+import {
+  generateStructuredObject,
+  PROMPT_INJECTION_GUARD,
+  wrapUntrustedContent,
+} from "@/lib/llm-client";
 
 export interface ParsedCvExperience {
   role: string;
@@ -420,11 +422,15 @@ export function parseCvMock(
   };
 }
 
-function buildCvLlmPrompt(cvText: string, locale: Locale): string {
+function buildCvLlmPrompts(
+  cvText: string,
+  locale: Locale,
+): { system: string; prompt: string } {
   const localeLabel = locale === "vi" ? "Vietnamese" : "English";
-  return [
+  const system = [
     "You are an expert Technical Recruiter and Engineering Hiring Manager.",
-    "Parse the following candidate CV/resume into structured JSON fields.",
+    PROMPT_INJECTION_GUARD,
+    "Parse the candidate CV/resume into structured JSON fields.",
     `Write the summary in ${localeLabel} (1-2 concise sentences).`,
     "Rules:",
     "- candidateName: candidate full name if present, otherwise null.",
@@ -432,8 +438,12 @@ function buildCvLlmPrompt(cvText: string, locale: Locale): string {
     "- skills: canonical technical skills found across the CV.",
     "- experiences: up to 6 work experience entries with role, company, period, and concise highlights. Put only the employer/organization name in company (empty string if omitted); never put action descriptions or bullet summaries in company.",
     "- projects: up to 6 notable projects with name, techStack (canonical skills used), and summary.",
-    `Candidate CV:\n${cvText.trim()}`,
-  ].join("\n\n");
+  ].join("\n");
+
+  return {
+    system,
+    prompt: `Candidate CV:\n${wrapUntrustedContent("untrusted_cv", cvText, 20000)}`,
+  };
 }
 
 function normalizeLlmParsedCv(
@@ -497,61 +507,19 @@ export async function parseCvProfile(
     return parseCvMock(cvText, locale);
   }
 
-  const prompt = buildCvLlmPrompt(cvText, locale);
+  const { system, prompt } = buildCvLlmPrompts(cvText, locale);
+  const llmResult = await generateStructuredObject({
+    schema: llmParsedCvSchema,
+    system,
+    prompt,
+    temperature: 0.1,
+    maxTokens: 1800,
+    timeoutMs: 12_000,
+    logTag: "cv-parser",
+  });
 
-  if (deepseekKey) {
-    try {
-      const deepseek = createOpenAI({
-        apiKey: deepseekKey,
-        baseURL:
-          process.env.DEEPSEEK_BASE_URL?.trim() || "https://api.deepseek.com",
-        compatibility: "compatible",
-      });
-      const modelName = process.env.DEEPSEEK_MODEL?.trim() || "deepseek-chat";
-      const { object } = await generateObject({
-        model: deepseek(modelName),
-        mode: "json",
-        schema: llmParsedCvSchema,
-        prompt,
-        maxRetries: 0,
-      });
-
-      return normalizeLlmParsedCv(object, cvText, "deepseek");
-    } catch {
-      // Fall through to Gemini/OpenAI if configured, otherwise mock fallback
-    }
-  }
-
-  if (geminiKey) {
-    try {
-      const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-      const { object } = await generateObject({
-        model: google("gemini-2.0-flash"),
-        schema: llmParsedCvSchema,
-        prompt,
-        maxRetries: 0,
-      });
-
-      return normalizeLlmParsedCv(object, cvText, "gemini");
-    } catch {
-      // Fall through to OpenAI if configured, otherwise mock fallback
-    }
-  }
-
-  if (openAiKey) {
-    try {
-      const openai = createOpenAI({ apiKey: openAiKey });
-      const { object } = await generateObject({
-        model: openai("gpt-4o-mini"),
-        schema: llmParsedCvSchema,
-        prompt,
-        maxRetries: 0,
-      });
-
-      return normalizeLlmParsedCv(object, cvText, "openai");
-    } catch {
-      // Fall back cleanly to deterministic mock parser
-    }
+  if (llmResult) {
+    return normalizeLlmParsedCv(llmResult.object, cvText, llmResult.provider);
   }
 
   return parseCvMock(cvText, locale);

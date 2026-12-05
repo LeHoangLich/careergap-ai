@@ -161,16 +161,21 @@ export async function POST(
   }> = [];
 
   if (uploads && uploads.length > 0) {
-    for (const item of uploads) {
-      const result = await screenCandidateForJob({
-        cvText: item.cvText,
-        targetRole: job.title,
-        jobLevel: job.level,
-        requiredSkills,
-        jobDescription: job.description,
-        locale,
-      });
+    const screenedUploads = await Promise.all(
+      uploads.map(async (item) => ({
+        item,
+        result: await screenCandidateForJob({
+          cvText: item.cvText,
+          targetRole: job.title,
+          jobLevel: job.level,
+          requiredSkills,
+          jobDescription: job.description,
+          locale,
+        }),
+      })),
+    );
 
+    for (const { item, result } of screenedUploads) {
       const normalizedEmail = (item.candidateEmail ?? "").trim();
       const existingByEmail = normalizedEmail
         ? await prisma.jobApplication.findFirst({
@@ -220,33 +225,40 @@ export async function POST(
       });
     }
   } else {
-    for (const app of targets) {
-      const result = await screenCandidateForJob({
-        cvText: app.cvText,
-        targetRole: job.title,
-        jobLevel: job.level,
-        requiredSkills,
-        jobDescription: job.description,
-        locale,
-      });
+    const screenedTargets = await Promise.all(
+      targets.map(async (app) => ({
+        app,
+        result: await screenCandidateForJob({
+          cvText: app.cvText,
+          targetRole: job.title,
+          jobLevel: job.level,
+          requiredSkills,
+          jobDescription: job.description,
+          locale,
+        }),
+      })),
+    );
 
-      await prisma.jobApplication.update({
-        where: { id: app.id },
-        data: {
+    await Promise.all(
+      screenedTargets.map(async ({ app, result }) => {
+        await prisma.jobApplication.update({
+          where: { id: app.id },
+          data: {
+            matchScore: result.matchScore,
+            screeningJson: JSON.stringify(result),
+          },
+        });
+
+        screened.push({
+          id: app.id,
+          candidateName: app.candidateName,
+          candidateEmail: app.candidateEmail,
           matchScore: result.matchScore,
-          screeningJson: JSON.stringify(result),
-        },
-      });
-
-      screened.push({
-        id: app.id,
-        candidateName: app.candidateName,
-        candidateEmail: app.candidateEmail,
-        matchScore: result.matchScore,
-        recommendation: result.recommendation,
-        provider: result.provider,
-      });
-    }
+          recommendation: result.recommendation,
+          provider: result.provider,
+        });
+      }),
+    );
   }
 
   screened.sort((a, b) => b.matchScore - a.matchScore);

@@ -135,6 +135,14 @@ export async function requireAuthenticatedUser(
       ),
     };
   }
+  if (user.accountStatus === "suspended") {
+    return {
+      response: NextResponse.json(
+        { error: "Account is suspended." },
+        { status: 403 },
+      ),
+    };
+  }
   return { user };
 }
 
@@ -232,7 +240,11 @@ export async function requireSuperAdmin(
 }
 
 export function isDemoAuthEnabled(): boolean {
-  return process.env.ENABLE_DEMO_AUTH?.trim().toLowerCase() !== "false";
+  const flag = process.env.ENABLE_DEMO_AUTH?.trim().toLowerCase();
+  if (process.env.NODE_ENV === "production") {
+    return flag === "true";
+  }
+  return flag !== "false";
 }
 
 export async function readAnonSessionId(

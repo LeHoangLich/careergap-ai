@@ -1,8 +1,35 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { filterSerializedJobs, serializeJobRecord } from "@/lib/job-filters";
+import {
+  filterSerializedJobs,
+  serializeJobRecord,
+  type SerializedJob,
+} from "@/lib/job-filters";
 
 export const dynamic = "force-dynamic";
+
+function sanitizePublicJob(job: SerializedJob) {
+  const {
+    moderationReason: _moderationReason,
+    flaggedKeywords: _flaggedKeywords,
+    company,
+    ...publicJob
+  } = job;
+  const {
+    taxCode: _taxCode,
+    ownerId: _ownerId,
+    representativeName: _representativeName,
+    rejectionReason: _rejectionReason,
+    address: _address,
+    verificationStatus: _verificationStatus,
+    ...publicCompany
+  } = company;
+
+  return {
+    ...publicJob,
+    company: publicCompany,
+  };
+}
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -29,7 +56,7 @@ export async function GET(request: Request) {
   return NextResponse.json(
     {
       total: jobs.length,
-      jobs,
+      jobs: jobs.map(sanitizePublicJob),
     },
     { status: 200 },
   );

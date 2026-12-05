@@ -13,7 +13,20 @@ export async function GET(request: Request) {
   const applications = await prisma.jobApplication.findMany({
     where: { candidateId: auth.user.id },
     orderBy: { updatedAt: "desc" },
-    include: {
+    select: {
+      id: true,
+      jobId: true,
+      candidateId: true,
+      analysisId: true,
+      candidateName: true,
+      candidateEmail: true,
+      cvText: true,
+      coverNote: true,
+      source: true,
+      status: true,
+      matchScore: true,
+      createdAt: true,
+      updatedAt: true,
       job: {
         select: {
           id: true,

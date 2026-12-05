@@ -1,9 +1,11 @@
-import { generateObject } from "ai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createOpenAI } from "@ai-sdk/openai";
 import { z } from "zod";
 import type { GapAiProvider } from "@/lib/gap-analyzer";
 import type { Locale } from "@/lib/i18n";
+import {
+  generateStructuredObject,
+  PROMPT_INJECTION_GUARD,
+  wrapUntrustedContent,
+} from "@/lib/llm-client";
 
 export interface CvBulletSuggestion {
   skill: string;
@@ -132,83 +134,6 @@ function buildMockCvRewriteSuggestions(input: {
   });
 }
 
-async function generateRewriteWithFallback(
-  prompt: string,
-): Promise<{
-  object: z.infer<typeof cvRewriteSchema>;
-  provider: Exclude<GapAiProvider, "mock">;
-} | null> {
-  const deepseekKey = process.env.DEEPSEEK_API_KEY?.trim();
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  const openAiKey = process.env.OPENAI_API_KEY?.trim();
-
-  if (deepseekKey) {
-    try {
-      const deepseek = createOpenAI({
-        apiKey: deepseekKey,
-        baseURL:
-          process.env.DEEPSEEK_BASE_URL?.trim() || "https://api.deepseek.com",
-        compatibility: "compatible",
-      });
-      const modelName = process.env.DEEPSEEK_MODEL?.trim() || "deepseek-chat";
-      const { object } = await generateObject({
-        model: deepseek(modelName),
-        mode: "json",
-        schema: cvRewriteSchema,
-        prompt,
-        maxRetries: 0,
-        temperature: 0.3,
-      });
-      return { object, provider: "deepseek" };
-    } catch (err) {
-      console.warn(
-        `[cv-rewriter] provider "deepseek" failed, falling back:`,
-        err instanceof Error ? err.message : String(err),
-      );
-    }
-  }
-
-  if (geminiKey) {
-    try {
-      const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-      const { object } = await generateObject({
-        model: google("gemini-2.0-flash"),
-        schema: cvRewriteSchema,
-        prompt,
-        maxRetries: 0,
-        temperature: 0.3,
-      });
-      return { object, provider: "gemini" };
-    } catch (err) {
-      console.warn(
-        `[cv-rewriter] provider "gemini" failed, falling back:`,
-        err instanceof Error ? err.message : String(err),
-      );
-    }
-  }
-
-  if (openAiKey) {
-    try {
-      const openai = createOpenAI({ apiKey: openAiKey });
-      const { object } = await generateObject({
-        model: openai("gpt-4o-mini"),
-        schema: cvRewriteSchema,
-        prompt,
-        maxRetries: 0,
-        temperature: 0.3,
-      });
-      return { object, provider: "openai" };
-    } catch (err) {
-      console.warn(
-        `[cv-rewriter] provider "openai" failed, falling back to mock:`,
-        err instanceof Error ? err.message : String(err),
-      );
-    }
-  }
-
-  return null;
-}
-
 export async function rewriteCvBullets(input: {
   cvText: string;
   targetRole: string;
@@ -222,22 +147,34 @@ export async function rewriteCvBullets(input: {
   const missingSkills = input.missingSkills ?? [];
   const matchedSkills = input.matchedSkills ?? [];
 
-  const prompt = [
+  const system = [
     "You are an expert Staff Engineering Career Coach and Technical Resume Reviewer.",
-    `Target IT Role: "${input.targetRole}".`,
+    PROMPT_INJECTION_GUARD,
     `Write all suggestions (before, after, rationale) in ${locale === "vi" ? "Vietnamese" : "English"}.`,
-    `Weak skills to strengthen: ${JSON.stringify(weakSkills)}`,
-    `Missing skills to address via portfolio project templates: ${JSON.stringify(missingSkills)}`,
-    `Matched skills to elevate impact: ${JSON.stringify(matchedSkills)}`,
-    `Candidate CV:\n${input.cvText}`,
     "Strict Rules:",
     "- Generate 3 to 5 concrete CV bullet improvements targeting weak skills first, then missing/matched skills.",
     "- NEVER fabricate companies, job titles, or technologies not present in the CV.",
     "- Use explicit placeholders like [X%] or [N ms] for metrics so the candidate fills in real verified numbers.",
     "- For missing skills, label the 'after' bullet as a portfolio/side-project template to add after learning.",
+  ].join("\n");
+
+  const prompt = [
+    `Target IT Role: "${input.targetRole}".`,
+    `Weak skills to strengthen: ${JSON.stringify(weakSkills)}`,
+    `Missing skills to address via portfolio project templates: ${JSON.stringify(missingSkills)}`,
+    `Matched skills to elevate impact: ${JSON.stringify(matchedSkills)}`,
+    `Candidate CV:\n${wrapUntrustedContent("untrusted_cv", input.cvText, 20000)}`,
   ].join("\n\n");
 
-  const llm = await generateRewriteWithFallback(prompt);
+  const llm = await generateStructuredObject({
+    schema: cvRewriteSchema,
+    system,
+    prompt,
+    temperature: 0.3,
+    maxTokens: 1800,
+    timeoutMs: 15_000,
+    logTag: "cv-rewriter",
+  });
   if (llm) {
     return {
       suggestions: llm.object.suggestions,

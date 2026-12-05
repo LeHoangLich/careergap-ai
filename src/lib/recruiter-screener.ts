@@ -1,14 +1,16 @@
-import { generateObject } from "ai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createOpenAI } from "@ai-sdk/openai";
 import { z } from "zod";
 import {
   formatParsedCvForPrompt,
-  parseCvProfile,
+  parseCvMock,
   type ParsedCvProfile,
 } from "@/lib/cv-parser";
 import { extractSkillsFromText, type GapAiProvider } from "@/lib/gap-analyzer";
 import type { Locale } from "@/lib/i18n";
+import {
+  generateStructuredObject,
+  PROMPT_INJECTION_GUARD,
+  wrapUntrustedContent,
+} from "@/lib/llm-client";
 import {
   formatRubricForPrompt,
   getRubricRequiredLevel,
@@ -198,92 +200,7 @@ function formatRecommendationLabel(
   return "Weak Fit";
 }
 
-async function generateObjectWithProviderFallback<TSchema extends z.ZodTypeAny>(
-  schema: TSchema,
-  prompt: string,
-  options?: { temperature?: number },
-): Promise<{
-  object: z.infer<TSchema>;
-  provider: Exclude<GapAiProvider, "mock">;
-} | null> {
-  const deepseekKey = process.env.DEEPSEEK_API_KEY?.trim();
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  const openAiKey = process.env.OPENAI_API_KEY?.trim();
-
-  if (deepseekKey) {
-    try {
-      const deepseek = createOpenAI({
-        apiKey: deepseekKey,
-        baseURL:
-          process.env.DEEPSEEK_BASE_URL?.trim() || "https://api.deepseek.com",
-        compatibility: "compatible",
-      });
-      const modelName = process.env.DEEPSEEK_MODEL?.trim() || "deepseek-chat";
-      const { object } = await generateObject({
-        model: deepseek(modelName),
-        mode: "json",
-        schema,
-        prompt,
-        maxRetries: 0,
-        ...(options?.temperature !== undefined
-          ? { temperature: options.temperature }
-          : {}),
-      });
-      return { object, provider: "deepseek" };
-    } catch (err) {
-      console.warn(
-        `[recruiter-screener] provider "deepseek" failed, falling back:`,
-        err instanceof Error ? err.message : String(err),
-      );
-    }
-  }
-
-  if (geminiKey) {
-    try {
-      const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-      const { object } = await generateObject({
-        model: google("gemini-2.0-flash"),
-        schema,
-        prompt,
-        maxRetries: 0,
-        ...(options?.temperature !== undefined
-          ? { temperature: options.temperature }
-          : {}),
-      });
-      return { object, provider: "gemini" };
-    } catch (err) {
-      console.warn(
-        `[recruiter-screener] provider "gemini" failed, falling back:`,
-        err instanceof Error ? err.message : String(err),
-      );
-    }
-  }
-
-  if (openAiKey) {
-    try {
-      const openai = createOpenAI({ apiKey: openAiKey });
-      const { object } = await generateObject({
-        model: openai("gpt-4o-mini"),
-        schema,
-        prompt,
-        maxRetries: 0,
-        ...(options?.temperature !== undefined
-          ? { temperature: options.temperature }
-          : {}),
-      });
-      return { object, provider: "openai" };
-    } catch (err) {
-      console.warn(
-        `[recruiter-screener] provider "openai" failed, falling back to mock:`,
-        err instanceof Error ? err.message : String(err),
-      );
-    }
-  }
-
-  return null;
-}
-
-function buildRecruiterScreeningPrompt(input: {
+function buildRecruiterScreeningPrompts(input: {
   cvText: string;
   parsedCv: ParsedCvProfile;
   targetRole: string;
@@ -292,27 +209,37 @@ function buildRecruiterScreeningPrompt(input: {
   rubric: LoadedSkillRubric;
   jobDescription?: string;
   locale: Locale;
-}): string {
+}): { system: string; prompt: string } {
   const localeLabel = input.locale === "vi" ? "Vietnamese" : "English";
 
-  return [
+  const system = [
     "You are an experienced Technical Hiring Manager evaluating a candidate's CV for an open engineering role.",
-    `Assess the candidate's hiring fit for: "${input.targetRole}"${input.jobLevel ? ` (${input.jobLevel})` : ""}.`,
+    PROMPT_INJECTION_GUARD,
     `Write the summary in ${localeLabel} from a Technical Hiring Manager perspective: concise hiring fit assessment covering verified strengths, key skill gaps/risks, and interview focus. Do NOT mention or generate any learning roadmap or study plan.`,
-    formatRubricForPrompt(input.rubric, input.locale),
-    `Required Job Skills: ${JSON.stringify(input.effectiveRequired)}`,
-    input.jobDescription ? `Job Description: ${input.jobDescription}` : "",
-    `Structured Parsed CV Profile:\n${formatParsedCvForPrompt(input.parsedCv)}`,
-    `Candidate CV Text:\n${input.cvText.trim() || "(none provided)"}`,
     "Instructions:",
-    "- Evaluate every required skill inside skillAssessments on a 1-5 scale (requiredLevel 1..5, candidateLevel 0..5 where 0 = absent, 1..2 = basic/weak, 3..5 = solid/advanced).",
+    "- Evaluate ONLY the required skills listed in Required Job Skills inside skillAssessments on a 1-5 scale (requiredLevel 1..5, candidateLevel 0..5 where 0 = absent, 1..2 = basic/weak, 3..5 = solid/advanced). Do NOT add extra skills.",
     `- Score each skill strictly against the SkillRubric expectations for ${input.rubric.level} (${input.rubric.roleFamily}).`,
     "- Quote verbatim CV evidence in evidenceQuote (or null if absent from the CV).",
     "- Estimate estimatedGapHours (0..60, 0 when candidateLevel >= requiredLevel) and classify category as must_have or nice_to_have.",
     "- Do NOT compute an overall matchScore — the backend computes it deterministically from skillAssessments.",
+  ].join("\n");
+
+  const prompt = [
+    `Assess the candidate's hiring fit for: "${input.targetRole}"${input.jobLevel ? ` (${input.jobLevel})` : ""}.`,
+    formatRubricForPrompt(input.rubric, input.locale),
+    `Required Job Skills: ${JSON.stringify(input.effectiveRequired)}`,
+    input.jobDescription
+      ? `Job Description:\n${wrapUntrustedContent("untrusted_jd", input.jobDescription, 15000)}`
+      : "",
+    `Structured Parsed CV Profile:\n${formatParsedCvForPrompt(input.parsedCv)}`,
+    input.cvText.trim()
+      ? `Candidate CV Text:\n${wrapUntrustedContent("untrusted_cv", input.cvText, 20000)}`
+      : "Candidate CV Text:\n(none provided)",
   ]
     .filter(Boolean)
     .join("\n\n");
+
+  return { system, prompt };
 }
 
 function screenCandidateMock(input: {
@@ -402,7 +329,7 @@ export async function screenCandidateForJob(input: {
   locale?: Locale;
 }): Promise<RecruiterScreeningResult> {
   const locale = input.locale ?? "en";
-  const parsedCv = await parseCvProfile(input.cvText, locale);
+  const parsedCv = parseCvMock(input.cvText, locale);
   const level = normalizeCareerLevel(input.jobLevel);
   const roleFamily = resolveRoleFamily(input.targetRole, input.requiredSkills);
   const rubric = await loadSkillRubric(roleFamily, level);
@@ -417,7 +344,7 @@ export async function screenCandidateForJob(input: {
   const finalRequired =
     effectiveRequired.length > 0 ? effectiveRequired : [input.targetRole];
 
-  const prompt = buildRecruiterScreeningPrompt({
+  const { system, prompt } = buildRecruiterScreeningPrompts({
     cvText: input.cvText,
     parsedCv,
     targetRole: input.targetRole,
@@ -428,23 +355,62 @@ export async function screenCandidateForJob(input: {
     locale,
   });
 
-  const llmResult = await generateObjectWithProviderFallback(
-    llmRecruiterScreeningSchema,
+  const llmResult = await generateStructuredObject({
+    schema: llmRecruiterScreeningSchema,
+    system,
     prompt,
-  );
+    temperature: 0.1,
+    maxTokens: 1800,
+    timeoutMs: 15_000,
+    logTag: "recruiter-screener",
+  });
 
   if (llmResult) {
-    const gatedAssessments: SkillAssessment[] =
-      llmResult.object.skillAssessments.map((item) => {
-        if (!hasSkillEvidence(item.skill, input.cvText, parsedCv.skills)) {
+    const llmByLower = new Map<
+      string,
+      z.infer<typeof llmSkillAssessmentSchema>
+    >();
+    for (const item of llmResult.object.skillAssessments) {
+      const key = item.skill.trim().toLowerCase();
+      if (key && !llmByLower.has(key)) {
+        llmByLower.set(key, item);
+      }
+    }
+
+    const gatedAssessments: SkillAssessment[] = finalRequired.map(
+      (reqSkill) => {
+        const llmItem = llmByLower.get(reqSkill.trim().toLowerCase());
+        const fallbackRequiredLevel = getRubricRequiredLevel(
+          rubric,
+          reqSkill,
+          level,
+        );
+
+        if (
+          !llmItem ||
+          !hasSkillEvidence(reqSkill, input.cvText, parsedCv.skills)
+        ) {
           return {
-            ...item,
+            skill: reqSkill,
+            category: llmItem?.category ?? "must_have",
+            requiredLevel: llmItem?.requiredLevel ?? fallbackRequiredLevel,
             candidateLevel: 0,
             evidenceQuote: null,
+            estimatedGapHours:
+              (llmItem?.requiredLevel ?? fallbackRequiredLevel) * 6,
           };
         }
-        return item;
-      });
+
+        return {
+          skill: reqSkill,
+          category: llmItem.category,
+          requiredLevel: llmItem.requiredLevel,
+          candidateLevel: llmItem.candidateLevel,
+          evidenceQuote: llmItem.evidenceQuote,
+          estimatedGapHours: llmItem.estimatedGapHours,
+        };
+      },
+    );
 
     const scored = computeDeterministicScore(gatedAssessments);
     return {
@@ -556,22 +522,33 @@ export async function generateInterviewQuestions(input: {
 }): Promise<{ questions: InterviewQuestionItem[]; provider: GapAiProvider }> {
   const locale = input.locale ?? "en";
 
+  const system = [
+    "You are an experienced Staff Engineering Hiring Manager.",
+    PROMPT_INJECTION_GUARD,
+    `Generate 3 to 5 targeted technical interview questions in ${locale === "vi" ? "Vietnamese" : "English"}.`,
+  ].join("\n");
+
   const prompt = [
-    `Generate 3 to 5 targeted technical interview questions for a ${input.jobLevel ?? "Mid-Senior"} ${input.targetRole} candidate.`,
-    `Language: ${locale === "vi" ? "Vietnamese" : "English"}.`,
+    `Target Role: ${input.jobLevel ?? "Mid-Senior"} ${input.targetRole}.`,
     `Weak skills to probe: ${input.weakSkills.join(", ") || "None"}.`,
     `Missing skills to assess potential: ${input.missingSkills.join(", ") || "None"}.`,
     `Matched skills to verify depth: ${input.matchedSkills.join(", ") || "None"}.`,
-    input.summary ? `Screening summary: ${input.summary}` : "",
+    input.summary
+      ? `Screening summary:\n${wrapUntrustedContent("untrusted_summary", input.summary, 4000)}`
+      : "",
   ]
     .filter(Boolean)
     .join("\n");
 
-  const llmResult = await generateObjectWithProviderFallback(
-    interviewQuestionsSchema,
+  const llmResult = await generateStructuredObject({
+    schema: interviewQuestionsSchema,
+    system,
     prompt,
-    { temperature: 0.3 },
-  );
+    temperature: 0.3,
+    maxTokens: 1600,
+    timeoutMs: 15_000,
+    logTag: "recruiter-screener",
+  });
 
   if (llmResult) {
     return {

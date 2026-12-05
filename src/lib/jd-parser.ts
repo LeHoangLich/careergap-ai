@@ -1,9 +1,11 @@
-import { generateObject } from "ai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createOpenAI } from "@ai-sdk/openai";
 import { z } from "zod";
 import { extractSkillsFromText, type GapAiProvider } from "@/lib/gap-analyzer";
 import type { Locale } from "@/lib/i18n";
+import {
+  generateStructuredObject,
+  PROMPT_INJECTION_GUARD,
+  wrapUntrustedContent,
+} from "@/lib/llm-client";
 import { type CareerLevel, normalizeCareerLevel } from "@/lib/rubric";
 
 export interface ParsedJobDescription {
@@ -229,11 +231,15 @@ export function parseJdMock(
   };
 }
 
-function buildJdLlmPrompt(jdText: string, locale: Locale): string {
+function buildJdLlmPrompts(
+  jdText: string,
+  locale: Locale,
+): { system: string; prompt: string } {
   const localeLabel = locale === "vi" ? "Vietnamese" : "English";
-  return [
+  const system = [
     "You are an expert Technical Recruiter and Engineering Hiring Manager.",
-    "Parse the following Job Description (JD) into structured fields.",
+    PROMPT_INJECTION_GUARD,
+    "Parse the Job Description (JD) into structured fields.",
     `Write the summary in ${localeLabel} (1-2 concise sentences).`,
     "Rules:",
     "- roleTitle: concise job title (max 80 characters).",
@@ -241,8 +247,12 @@ function buildJdLlmPrompt(jdText: string, locale: Locale): string {
     "- minYearsExperience: integer 0..30 if stated or clearly implied, otherwise null.",
     "- mustHaveSkills: canonical technical skills explicitly required (must-have / core).",
     "- niceToHaveSkills: canonical technical skills listed as preferred / bonus / nice-to-have, with NO overlap with mustHaveSkills.",
-    `Job Description:\n${jdText.trim()}`,
-  ].join("\n\n");
+  ].join("\n");
+
+  return {
+    system,
+    prompt: `Job Description:\n${wrapUntrustedContent("untrusted_jd", jdText, 15000)}`,
+  };
 }
 
 function normalizeLlmParsedJd(
@@ -288,61 +298,19 @@ export async function parseJobDescription(
     return parseJdMock(jdText, locale);
   }
 
-  const prompt = buildJdLlmPrompt(jdText, locale);
+  const { system, prompt } = buildJdLlmPrompts(jdText, locale);
+  const llmResult = await generateStructuredObject({
+    schema: llmParsedJdSchema,
+    system,
+    prompt,
+    temperature: 0.1,
+    maxTokens: 1500,
+    timeoutMs: 12_000,
+    logTag: "jd-parser",
+  });
 
-  if (deepseekKey) {
-    try {
-      const deepseek = createOpenAI({
-        apiKey: deepseekKey,
-        baseURL:
-          process.env.DEEPSEEK_BASE_URL?.trim() || "https://api.deepseek.com",
-        compatibility: "compatible",
-      });
-      const modelName = process.env.DEEPSEEK_MODEL?.trim() || "deepseek-chat";
-      const { object } = await generateObject({
-        model: deepseek(modelName),
-        mode: "json",
-        schema: llmParsedJdSchema,
-        prompt,
-        maxRetries: 0,
-      });
-
-      return normalizeLlmParsedJd(object, "deepseek");
-    } catch {
-      // Fall through to Gemini/OpenAI if configured, otherwise mock fallback
-    }
-  }
-
-  if (geminiKey) {
-    try {
-      const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-      const { object } = await generateObject({
-        model: google("gemini-2.0-flash"),
-        schema: llmParsedJdSchema,
-        prompt,
-        maxRetries: 0,
-      });
-
-      return normalizeLlmParsedJd(object, "gemini");
-    } catch {
-      // Fall through to OpenAI if configured, otherwise mock fallback
-    }
-  }
-
-  if (openAiKey) {
-    try {
-      const openai = createOpenAI({ apiKey: openAiKey });
-      const { object } = await generateObject({
-        model: openai("gpt-4o-mini"),
-        schema: llmParsedJdSchema,
-        prompt,
-        maxRetries: 0,
-      });
-
-      return normalizeLlmParsedJd(object, "openai");
-    } catch {
-      // Fall back cleanly to deterministic mock parser
-    }
+  if (llmResult) {
+    return normalizeLlmParsedJd(llmResult.object, llmResult.provider);
   }
 
   return parseJdMock(jdText, locale);

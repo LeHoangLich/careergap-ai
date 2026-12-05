@@ -61,6 +61,8 @@ export async function POST(request: Request) {
     email: string;
     name: string;
     role: string;
+    accountStatus: string;
+    deletedAt: Date | null;
     companyId: string | null;
     skills: string;
   };
@@ -104,6 +106,8 @@ export async function POST(request: Request) {
         email: true,
         name: true,
         role: true,
+        accountStatus: true,
+        deletedAt: true,
         companyId: true,
         skills: true,
       },
@@ -123,10 +127,19 @@ export async function POST(request: Request) {
         email: true,
         name: true,
         role: true,
+        accountStatus: true,
+        deletedAt: true,
         companyId: true,
         skills: true,
       },
     });
+  }
+
+  if (user.deletedAt || user.accountStatus === "suspended") {
+    return NextResponse.json(
+      { error: "Account is suspended." },
+      { status: 403 },
+    );
   }
 
   const token = createSessionToken({ userId: user.id, email: user.email });

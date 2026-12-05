@@ -1,7 +1,9 @@
-import { generateObject } from "ai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createOpenAI } from "@ai-sdk/openai";
 import { z } from "zod";
+import {
+  generateStructuredObject,
+  PROMPT_INJECTION_GUARD,
+  wrapUntrustedContent,
+} from "@/lib/llm-client";
 import {
   computeDeterministicScore,
   type SkillAssessment,
@@ -1099,10 +1101,10 @@ const llmGapAnalysisSchema = z.object({
   roadmap: z.array(llmRoadmapMilestoneSchema).min(1).max(4),
 });
 
-function buildLlmPrompt(
+function buildLlmPrompts(
   input: GapAnalysisInput,
   extractedCvSkills: string[],
-): string {
+): { system: string; prompt: string } {
   const locale: "en" | "vi" = input.locale === "vi" ? "vi" : "en";
   const localeLabel = locale === "vi" ? "Vietnamese" : "English";
   const requiredEntries = resolveRequiredSkillEntries(input);
@@ -1116,10 +1118,24 @@ function buildLlmPrompt(
     (input.mustHaveSkills?.length ?? 0) > 0 ||
     (input.niceToHaveSkills?.length ?? 0) > 0;
 
-  return [
+  const system = [
     "You are an expert Staff Engineering Career Coach and Technical Hiring Manager.",
-    `Analyze the candidate's readiness for the target IT role: "${input.targetRole}"${input.jobLevel ? ` (${input.jobLevel})` : ""}.`,
+    PROMPT_INJECTION_GUARD,
     `Write the summary, milestone phases, titles, action items, and resource titles in ${localeLabel}.`,
+    "Instructions:",
+    "- Evaluate every required skill inside skillAssessments on a 1-5 scale (requiredLevel 1..5, candidateLevel 0..5 where 0 = absent, 1..2 = basic/weak, 3..5 = solid/advanced).",
+    input.rubric
+      ? `- Score each skill strictly against the SkillRubric expectations for ${input.rubric.level} (${input.rubric.roleFamily}).`
+      : "- Score each skill strictly against the expectations for the target career level.",
+    "- Quote verbatim CV evidence in evidenceQuote (or null if absent from the CV).",
+    "- STRICT EVIDENCE RULE: If a required skill has NO evidence in the CV text AND is not in Explicit Candidate Skills, you MUST set candidateLevel = 0 and evidenceQuote = null. Do NOT assign candidateLevel 1..5 without CV or Explicit Candidate Skills evidence, and do NOT evaluate skills outside the required skills list.",
+    "- Estimate estimatedGapHours (0..60, 0 when candidateLevel >= requiredLevel) and classify category as must_have or nice_to_have.",
+    "- Do NOT compute an overall matchScore — the backend computes it deterministically from skillAssessments.",
+    "- Generate 3 to 4 actionable RoadmapMilestone phases with real, authoritative documentation/course/project URLs.",
+  ].join("\n");
+
+  const prompt = [
+    `Analyze the candidate's readiness for the target IT role: "${input.targetRole}"${input.jobLevel ? ` (${input.jobLevel})` : ""}.`,
     input.rubric ? formatRubricForPrompt(input.rubric, locale) : "",
     input.roadmapContext
       ? formatRoadmapContextForPrompt(input.roadmapContext, locale)
@@ -1134,26 +1150,22 @@ function buildLlmPrompt(
     Number.isFinite(input.minYearsExperience)
       ? `Minimum Years of Experience: ${input.minYearsExperience}`
       : "",
-    input.jobDescription ? `Job Description: ${input.jobDescription}` : "",
+    input.jobDescription
+      ? `Job Description:\n${wrapUntrustedContent("untrusted_jd", input.jobDescription, 15000)}`
+      : "",
     `Explicit Candidate Skills: ${JSON.stringify(input.currentSkills ?? [])}`,
     `Dictionary-Extracted CV Skills: ${JSON.stringify(extractedCvSkills)}`,
     input.parsedCv
       ? `Structured Parsed CV Profile:\n${formatParsedCvForPrompt(input.parsedCv)}`
       : "",
-    `Candidate CV Text:\n${input.cvText?.trim() || "(none provided)"}`,
-    "Instructions:",
-    "- Evaluate every required skill inside skillAssessments on a 1-5 scale (requiredLevel 1..5, candidateLevel 0..5 where 0 = absent, 1..2 = basic/weak, 3..5 = solid/advanced).",
-    input.rubric
-      ? `- Score each skill strictly against the SkillRubric expectations for ${input.rubric.level} (${input.rubric.roleFamily}).`
-      : "- Score each skill strictly against the expectations for the target career level.",
-    "- Quote verbatim CV evidence in evidenceQuote (or null if absent from the CV).",
-    "- STRICT EVIDENCE RULE: If a required skill has NO evidence in the CV text AND is not in Explicit Candidate Skills, you MUST set candidateLevel = 0 and evidenceQuote = null. Do NOT assign candidateLevel 1..5 without CV or Explicit Candidate Skills evidence, and do NOT evaluate skills outside the required skills list.",
-    "- Estimate estimatedGapHours (0..60, 0 when candidateLevel >= requiredLevel) and classify category as must_have or nice_to_have.",
-    "- Do NOT compute an overall matchScore — the backend computes it deterministically from skillAssessments.",
-    "- Generate 3 to 4 actionable RoadmapMilestone phases with real, authoritative documentation/course/project URLs.",
+    input.cvText?.trim()
+      ? `Candidate CV Text:\n${wrapUntrustedContent("untrusted_cv", input.cvText, 20000)}`
+      : "Candidate CV Text:\n(none provided)",
   ]
     .filter(Boolean)
     .join("\n\n");
+
+  return { system, prompt };
 }
 
 function mapLlmResult(
@@ -1288,85 +1300,25 @@ export async function analyzeCareerGap(
   }
 
   const extractedCvSkills = extractSkillsFromText(input.cvText ?? "");
-  const prompt = buildLlmPrompt(input, extractedCvSkills);
+  const { system, prompt } = buildLlmPrompts(input, extractedCvSkills);
 
-  if (deepseekKey) {
-    try {
-      const deepseek = createOpenAI({
-        apiKey: deepseekKey,
-        baseURL:
-          process.env.DEEPSEEK_BASE_URL?.trim() || "https://api.deepseek.com",
-        compatibility: "compatible",
-      });
-      const modelName = process.env.DEEPSEEK_MODEL?.trim() || "deepseek-chat";
-      const { object } = await generateObject({
-        model: deepseek(modelName),
-        mode: "json",
-        schema: llmGapAnalysisSchema,
-        prompt,
-        maxRetries: 0,
-      });
+  const llmResult = await generateStructuredObject({
+    schema: llmGapAnalysisSchema,
+    system,
+    prompt,
+    temperature: 0.1,
+    maxTokens: 3000,
+    timeoutMs: 18_000,
+    logTag: "gap-analyzer",
+  });
 
-      return mapLlmResult(
-        object,
-        input,
-        extractedCvSkills,
-        "deepseek",
-      );
-    } catch (err) {
-      console.warn(
-        `[gap-analyzer] provider "deepseek" failed, falling back:`,
-        err instanceof Error ? err.message : String(err),
-      );
-    }
-  }
-
-  if (geminiKey) {
-    try {
-      const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-      const { object } = await generateObject({
-        model: google("gemini-2.0-flash"),
-        schema: llmGapAnalysisSchema,
-        prompt,
-        maxRetries: 0,
-      });
-
-      return mapLlmResult(
-        object,
-        input,
-        extractedCvSkills,
-        "gemini",
-      );
-    } catch (err) {
-      console.warn(
-        `[gap-analyzer] provider "gemini" failed, falling back:`,
-        err instanceof Error ? err.message : String(err),
-      );
-    }
-  }
-
-  if (openAiKey) {
-    try {
-      const openai = createOpenAI({ apiKey: openAiKey });
-      const { object } = await generateObject({
-        model: openai("gpt-4o-mini"),
-        schema: llmGapAnalysisSchema,
-        prompt,
-        maxRetries: 0,
-      });
-
-      return mapLlmResult(
-        object,
-        input,
-        extractedCvSkills,
-        "openai",
-      );
-    } catch (err) {
-      console.warn(
-        `[gap-analyzer] provider "openai" failed, falling back to mock:`,
-        err instanceof Error ? err.message : String(err),
-      );
-    }
+  if (llmResult) {
+    return mapLlmResult(
+      llmResult.object,
+      input,
+      extractedCvSkills,
+      llmResult.provider,
+    );
   }
 
   return analyzeGapMock(input, "provider_error");
