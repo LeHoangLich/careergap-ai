@@ -477,6 +477,7 @@ export async function POST(request: Request) {
           roadmapContext: normalizedRoadmapContext,
           completedActions: [] as string[],
           provider: result.provider,
+          fallbackReason: result.fallbackReason ?? null,
           currentSkills: persistedCurrentSkills,
           targetRole: created.targetRole,
           targetLevel: created.targetLevel,

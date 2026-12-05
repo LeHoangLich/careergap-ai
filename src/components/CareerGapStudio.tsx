@@ -11,6 +11,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Copy,
   Cpu,
   DatabaseZap,
   Download,
@@ -32,6 +33,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { ApplyJobModal } from "@/components/ApplyJobModal";
 import type { GapAnalysisResult, RoadmapMilestone } from "@/lib/gap-analyzer";
+import type { CvBulletSuggestion } from "@/lib/cv-rewriter";
 import type { SkillAssessment } from "@/lib/scoring-engine";
 import { formatDisplayDate, formatSalaryRange } from "@/lib/job-filters";
 import {
@@ -286,11 +288,12 @@ function getScoreTheme(score: number) {
 
 function getProviderLabel(
   provider: "deepseek" | "gemini" | "openai" | "mock",
+  isVi = false,
 ): string {
   if (provider === "deepseek") return "DeepSeek AI";
   if (provider === "gemini") return "Gemini AI";
   if (provider === "openai") return "OpenAI";
-  return "Smart AI Engine";
+  return isVi ? "Ước lượng Offline" : "Offline Estimate";
 }
 
 function getPriorityStyle(priority: RoadmapMilestone["priority"]): string {
@@ -369,7 +372,22 @@ export function CareerGapStudio({
   const [customSkillInput, setCustomSkillInput] = useState<string>("");
 
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+  const [analysisStep, setAnalysisStep] = useState<0 | 1 | 2>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isAnalyzing) {
+      setAnalysisStep(0);
+      return;
+    }
+    setAnalysisStep(0);
+    const t1 = window.setTimeout(() => setAnalysisStep(1), 2000);
+    const t2 = window.setTimeout(() => setAnalysisStep(2), 4600);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [isAnalyzing]);
 
   const [activeAnalysis, setActiveAnalysis] =
     useState<StudioAnalysisRecord | null>(null);
@@ -385,6 +403,18 @@ export function CareerGapStudio({
     {},
   );
   const [compareAnalysisId, setCompareAnalysisId] = useState<string>("");
+  const [rewriteSuggestions, setRewriteSuggestions] = useState<CvBulletSuggestion[]>([]);
+  const [isRewritingCv, setIsRewritingCv] = useState<boolean>(false);
+  const [rewriteError, setRewriteError] = useState<string | null>(null);
+  const [rewriteProvider, setRewriteProvider] = useState<string | null>(null);
+  const [copiedBulletIdx, setCopiedBulletIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    setRewriteSuggestions([]);
+    setRewriteError(null);
+    setRewriteProvider(null);
+    setCopiedBulletIdx(null);
+  }, [activeAnalysis?.id]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const resultsTopRef = useRef<HTMLDivElement | null>(null);
@@ -1075,6 +1105,73 @@ export function CareerGapStudio({
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+  };
+
+  const handleRewriteCv = async () => {
+    if (!activeAnalysis || isRewritingCv) return;
+    const sourceCv = (activeAnalysis.cvText || cvText || "").trim();
+    if (sourceCv.length < 30) {
+      setRewriteError(
+        isVi
+          ? "Vui lòng nhập nội dung CV tối thiểu 30 ký tự để AI gợi ý sửa câu."
+          : "Please provide at least 30 characters of CV text to generate rewrite suggestions.",
+      );
+      return;
+    }
+
+    setIsRewritingCv(true);
+    setRewriteError(null);
+    try {
+      const res = await fetch("/api/career-gap/rewrite-cv", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cvText: sourceCv,
+          targetRole: activeAnalysis.targetRole,
+          weakSkills: activeAnalysis.weakSkills,
+          missingSkills: activeAnalysis.missingSkills,
+          matchedSkills: activeAnalysis.matchedSkills,
+          locale,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        suggestions?: CvBulletSuggestion[];
+        provider?: string;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.suggestions) {
+        setRewriteError(
+          data?.error ??
+            (isVi
+              ? "Không thể tạo gợi ý nâng cấp CV lúc này."
+              : "Failed to generate CV rewrite suggestions."),
+        );
+        return;
+      }
+      setRewriteSuggestions(data.suggestions);
+      setRewriteProvider(data.provider ?? null);
+    } catch {
+      setRewriteError(
+        isVi
+          ? "Lỗi kết nối khi gọi AI gợi ý sửa CV."
+          : "Network error while generating CV suggestions.",
+      );
+    } finally {
+      setIsRewritingCv(false);
+    }
+  };
+
+  const handleCopyBullet = async (text: string, idx: number) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedBulletIdx(idx);
+      window.setTimeout(() => {
+        setCopiedBulletIdx((cur) => (cur === idx ? null : cur));
+      }, 1800);
+    } catch {
+      // Clipboard unavailable
+    }
   };
 
   const customOnlySkills = useMemo(() => {
@@ -2146,6 +2243,52 @@ export function CareerGapStudio({
               )}
             </button>
 
+            {isAnalyzing && (
+              <div
+                aria-live="polite"
+                className="rounded-2xl border border-brand-200 bg-brand-50/70 p-4 shadow-2xs"
+              >
+                <div className="space-y-2.5">
+                  {(isVi
+                    ? [
+                        "1. Trích xuất & đối chiếu bằng chứng kỹ năng từ CV",
+                        "2. Chấm điểm năng lực theo thang Rubric 1–5",
+                        "3. Tối ưu lộ trình học tập theo quỹ thời gian",
+                      ]
+                    : [
+                        "1. Extracting & verifying CV skill evidence",
+                        "2. Scoring capabilities against 1–5 Rubric",
+                        "3. Building time-budgeted learning roadmap",
+                      ]
+                  ).map((label, idx) => {
+                    const done = idx < analysisStep;
+                    const active = idx === analysisStep;
+                    return (
+                      <div
+                        key={label}
+                        className={`flex items-center gap-2.5 text-xs font-semibold ${
+                          done
+                            ? "text-emerald-700"
+                            : active
+                              ? "text-brand-800"
+                              : "text-muted"
+                        }`}
+                      >
+                        {done ? (
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                        ) : active ? (
+                          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-brand-700" />
+                        ) : (
+                          <Clock className="h-4 w-4 shrink-0 text-muted/70" />
+                        )}
+                        <span>{label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {rateLimit && (
               <p className="text-center text-xs text-muted">
                 {isVi ? (
@@ -2230,9 +2373,28 @@ export function CareerGapStudio({
                             <span>{isVi ? "Đã lưu đệm" : "Cached"}</span>
                           </span>
                         )}
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-500 px-3 py-1 text-xs font-bold text-brand-950">
-                          <Cpu className="h-3.5 w-3.5 text-brand-950" />
-                          <span>{getProviderLabel(activeAnalysis.provider)}</span>
+                        <span
+                          title={
+                            activeAnalysis.provider === "mock"
+                              ? activeAnalysis.fallbackReason === "provider_error"
+                                ? isVi
+                                  ? "AI provider tạm thời gián đoạn — đang dùng bộ chấm điểm xác định theo Rubric."
+                                  : "AI provider temporarily unavailable — using deterministic rubric engine."
+                                : isVi
+                                  ? "Chế độ ước lượng xác định theo Rubric (không gọi LLM ngoài)."
+                                  : "Deterministic rubric mode (offline estimate)."
+                              : undefined
+                          }
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                            activeAnalysis.provider === "mock"
+                              ? "border border-amber-300/60 bg-amber-100 text-amber-950"
+                              : "bg-accent-500 text-brand-950"
+                          }`}
+                        >
+                          <Cpu className="h-3.5 w-3.5" />
+                          <span>
+                            {getProviderLabel(activeAnalysis.provider, isVi)}
+                          </span>
                         </span>
                         <button
                           type="button"
@@ -2840,6 +3002,128 @@ export function CareerGapStudio({
                       </li>
                     ))}
                   </ol>
+                </section>
+
+                {/* 4. AI CV Bullet Improver (STAR/XYZ Rewrite) */}
+                <section className="rounded-2xl border border-line bg-card p-6 shadow-2xs">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Wand2 className="h-4 w-4 text-brand-700" />
+                        <h3 className="text-base font-bold text-ink">
+                          {isVi
+                            ? "AI Gợi ý Nâng cấp CV (STAR / XYZ)"
+                            : "AI CV Bullet Improver (STAR / XYZ)"}
+                        </h3>
+                        {rewriteProvider && (
+                          <span className="rounded-md bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-700">
+                            {rewriteProvider === "mock"
+                              ? isVi
+                                ? "Ước lượng Offline"
+                                : "Offline Estimate"
+                              : `${rewriteProvider.toUpperCase()} AI`}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs text-muted">
+                        {isVi
+                          ? "Viết lại gạch đầu dòng cho các kỹ năng còn yếu theo chuẩn định lượng mà không bịa đặt kinh nghiệm."
+                          : "Reframe weak skill bullets into measurable STAR/XYZ statements without fabricating experience."}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isRewritingCv}
+                      onClick={() => void handleRewriteCv()}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-brand-800 disabled:opacity-60"
+                    >
+                      {isRewritingCv ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {isRewritingCv
+                          ? isVi
+                            ? "Đang gợi ý..."
+                            : "Generating..."
+                          : rewriteSuggestions.length > 0
+                            ? isVi
+                              ? "Tạo lại gợi ý"
+                              : "Regenerate"
+                            : isVi
+                              ? "Gợi ý sửa CV bằng AI"
+                              : "Suggest CV Improvements"}
+                      </span>
+                    </button>
+                  </div>
+
+                  {rewriteError && (
+                    <p className="mt-3 rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2 text-xs font-semibold text-danger-ink">
+                      {rewriteError}
+                    </p>
+                  )}
+
+                  {rewriteSuggestions.length > 0 && (
+                    <div className="mt-4 space-y-3">
+                      {rewriteSuggestions.map((item, idx) => (
+                        <div
+                          key={`${item.skill}-${idx}`}
+                          className="rounded-xl border border-line bg-surface p-4"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="rounded-md bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700">
+                              {item.skill}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyBullet(item.after, idx)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11px] font-semibold text-body hover:border-brand-600 hover:text-brand-700"
+                            >
+                              {copiedBulletIdx === idx ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-600" />
+                                  <span className="text-emerald-700">
+                                    {isVi ? "Đã chép" : "Copied"}
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" />
+                                  <span>{isVi ? "Sao chép" : "Copy"}</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+
+                          <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            <div className="rounded-lg border border-rose-200/70 bg-rose-50/60 p-2.5 text-xs text-body">
+                              <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                                {isVi ? "Trước (Hiện tại)" : "Before"}
+                              </p>
+                              <p className="leading-relaxed">{item.before}</p>
+                            </div>
+                            <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/70 p-2.5 text-xs text-ink">
+                              <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                                {isVi ? "Sau (Đề xuất AI)" : "After (AI Suggestion)"}
+                              </p>
+                              <p className="font-medium leading-relaxed">
+                                {item.after}
+                              </p>
+                            </div>
+                          </div>
+
+                          <p className="mt-2 text-[11px] text-muted">
+                            <span className="font-semibold text-body">
+                              {isVi ? "Lý do: " : "Why: "}
+                            </span>
+                            {item.rationale}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </section>
               </>
             ) : (

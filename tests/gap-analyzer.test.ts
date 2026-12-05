@@ -8,6 +8,7 @@ import {
   analyzeCareerGap,
   analyzeGapMock,
   extractSkillsFromText,
+  resolveVerifiedResourceUrl,
   sanitizeResourceUrl,
   validateGapInput,
 } from "@/lib/gap-analyzer";
@@ -760,4 +761,40 @@ describe("Career Gap API routes (/api/career-gap/analyze & /api/career-gap/histo
     );
     expect(await otherAnonHistory.json()).toMatchObject({ history: [] });
   }, 15000);
+
+  it("replaces untrusted hallucinated resource URLs with verified skill documentation URLs", () => {
+    expect(
+      resolveVerifiedResourceUrl("https://nextjs.org/docs", ["Next.js"], "en"),
+    ).toBe("https://nextjs.org/docs");
+    expect(
+      resolveVerifiedResourceUrl(
+        "https://docs.docker.com/get-started/",
+        ["Docker"],
+        "en",
+      ),
+    ).toBe("https://docs.docker.com/get-started/");
+    expect(
+      resolveVerifiedResourceUrl(
+        "https://hallucinated-blog-404.invalid/tutorial",
+        ["Kubernetes"],
+        "vi",
+      ),
+    ).toBe("https://kubernetes.io/docs/tutorials/");
+    expect(
+      resolveVerifiedResourceUrl("https://hallucinated-blog-404.invalid/x", [], "en"),
+    ).toBe("https://roadmap.sh");
+  });
+
+  it("reports fallbackReason='no_api_key' when running analyzeCareerGap without LLM keys", async () => {
+    const result = await withAiEnv({}, () =>
+      analyzeCareerGap({
+        targetRole: "Backend Engineer",
+        requiredSkills: ["Node.js", "PostgreSQL"],
+        cvText: "Backend engineer with 3 years experience in Node.js and PostgreSQL.",
+        locale: "vi",
+      }),
+    );
+    expect(result.provider).toBe("mock");
+    expect(result.fallbackReason).toBe("no_api_key");
+  });
 });

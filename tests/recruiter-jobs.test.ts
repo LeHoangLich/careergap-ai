@@ -8,6 +8,7 @@ import {
   POST as recruiterJobsPost,
 } from "@/app/api/recruiter/jobs/route";
 import { PATCH as recruiterJobPatch } from "@/app/api/recruiter/jobs/[id]/route";
+import { detectFlaggedKeywords } from "@/lib/job-moderation";
 
 const TEST_DOMAIN = "@recruiter-jobs-test.careergapai.local";
 const createdJobIds: string[] = [];
@@ -280,5 +281,13 @@ describe("Recruiter Jobs API (/api/recruiter/jobs & /api/recruiter/jobs/[id])", 
     expect(publishBody.error).toBe(
       "Company must be verified before publishing jobs.",
     );
+  });
+
+  it("detects obfuscated scam phrases such as dot/hyphen-separated keywords", () => {
+    const flagged = detectFlaggedKeywords(
+      "Tuyển gấp, yêu cầu đ.ặt c.ọc giữ chỗ và thu-phí hồ sơ.",
+    );
+    expect(flagged).toContain("đặt cọc");
+    expect(flagged).toContain("thu phí");
   });
 });

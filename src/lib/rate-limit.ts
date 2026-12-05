@@ -321,3 +321,20 @@ export async function consumeInterviewQuestionsRateLimit(params: {
     }),
   );
 }
+
+export async function consumeCvRewriteRateLimit(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  return consumeRateLimitWithContext(
+    getRateLimitContext(params, {
+      prefix: "cv-rewrite:",
+      anonEnvName: "RATE_LIMIT_REWRITE_ANON_DAILY",
+      anonDefault: 10,
+      userEnvName: "RATE_LIMIT_REWRITE_USER_DAILY",
+      userDefault: 30,
+      minIpCeiling: 60,
+    }),
+  );
+}

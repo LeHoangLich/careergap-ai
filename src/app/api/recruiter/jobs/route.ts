@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRecruiter } from "@/lib/auth-cookie";
 import { parseJsonArray, prisma } from "@/lib/db";
-import { detectFlaggedKeywords } from "@/lib/job-moderation";
+import { assessJobModerationRisk } from "@/lib/job-moderation";
 import { formatCitySlug, formatSeoQuery } from "@/lib/seo-query";
 
 export const dynamic = "force-dynamic";
@@ -155,9 +155,10 @@ export async function POST(request: Request) {
     select: { verificationStatus: true },
   });
   const isVerified = company?.verificationStatus === "verified";
-  const flagged = detectFlaggedKeywords(
+  const moderation = await assessJobModerationRisk(
     `${data.title}\n${data.summary}\n${data.description}`,
   );
+  const flagged = moderation.flaggedKeywords;
 
   const created = await prisma.job.create({
     data: {
@@ -179,6 +180,7 @@ export async function POST(request: Request) {
       benefits: JSON.stringify(data.benefits),
       isActive: isVerified,
       moderationStatus: flagged.length > 0 ? "pending_moderation" : "approved",
+      moderationReason: moderation.aiReason,
       flaggedKeywords: JSON.stringify(flagged),
     },
     include: {

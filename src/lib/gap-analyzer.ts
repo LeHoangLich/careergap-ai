@@ -69,6 +69,7 @@ export interface GapAnalysisResult {
   summary: string;
   roadmap: RoadmapMilestone[];
   provider: GapAiProvider;
+  fallbackReason?: "no_api_key" | "provider_error" | null;
 }
 
 export class GapValidationError extends Error {
@@ -573,14 +574,109 @@ export function sanitizeResourceUrl(
   return "https://roadmap.sh";
 }
 
+const TRUSTED_RESOURCE_HOSTS = new Set<string>([
+  "roadmap.sh",
+  "github.com",
+  "developer.mozilla.org",
+  "react.dev",
+  "nextjs.org",
+  "typescriptlang.org",
+  "nodejs.org",
+  "docs.python.org",
+  "postgresql.org",
+  "docs.docker.com",
+  "kubernetes.io",
+  "aws.amazon.com",
+  "learn.microsoft.com",
+  "cloud.google.com",
+  "redis.io",
+  "graphql.org",
+  "pytorch.org",
+  "owasp.org",
+  "playwright.dev",
+  "figma.com",
+  "tailwindcss.com",
+  "spring.io",
+  "go.dev",
+  "doc.rust-lang.org",
+  "kafka.apache.org",
+  "vuejs.org",
+  "angular.dev",
+  "web.dev",
+  "martinfowler.com",
+  "microservices.io",
+  "12factor.net",
+  "coursera.org",
+  "freecodecamp.org",
+  "dev.mysql.com",
+  "mongodb.com",
+  "learn.mongodb.com",
+  "git-scm.com",
+  "docs.oracle.com",
+  "cppreference.com",
+  "en.cppreference.com",
+  "scikit-learn.org",
+  "huggingface.co",
+  "linuxjourney.com",
+  "ml-ops.org",
+]);
+
+export function isTrustedResourceHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase().replace(/^www\./, "");
+  if (!host) return false;
+  if (TRUSTED_RESOURCE_HOSTS.has(host)) return true;
+  for (const trusted of TRUSTED_RESOURCE_HOSTS) {
+    if (host.endsWith(`.${trusted}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function resolveVerifiedResourceUrl(
+  url: string,
+  skillsCovered: string[] = [],
+  locale: "en" | "vi" = "en",
+): string {
+  const safe = sanitizeResourceUrl(url);
+  try {
+    const parsed = new URL(safe);
+    if (isTrustedResourceHost(parsed.hostname)) {
+      return safe;
+    }
+  } catch {
+    // Fall through to verified fallback
+  }
+
+  for (const skill of skillsCovered) {
+    const trimmed = typeof skill === "string" ? skill.trim() : "";
+    if (!trimmed) continue;
+    const entry = SKILL_RESOURCES[trimmed.toLowerCase()];
+    if (entry) {
+      return entry.url;
+    }
+  }
+
+  if (skillsCovered.length > 0 && skillsCovered[0]?.trim()) {
+    return getResourceForSkill(skillsCovered[0].trim(), locale).url;
+  }
+
+  return "https://roadmap.sh";
+}
+
 function sanitizeRoadmapResources(
   roadmap: RoadmapMilestone[],
+  locale: "en" | "vi" = "en",
 ): RoadmapMilestone[] {
   return roadmap.map((milestone) => ({
     ...milestone,
     resources: milestone.resources.map((resource) => ({
       ...resource,
-      url: sanitizeResourceUrl(resource.url),
+      url: resolveVerifiedResourceUrl(
+        resource.url,
+        milestone.skillsCovered ?? [],
+        locale,
+      ),
     })),
   }));
 }
@@ -865,7 +961,10 @@ function resolveRequiredSkillEntries(
   return fallback.map((skill) => ({ skill, category: "must_have" as const }));
 }
 
-export function analyzeGapMock(input: GapAnalysisInput): GapAnalysisResult {
+export function analyzeGapMock(
+  input: GapAnalysisInput,
+  fallbackReason: "no_api_key" | "provider_error" = "no_api_key",
+): GapAnalysisResult {
   const locale: "en" | "vi" = input.locale === "vi" ? "vi" : "en";
   const cvText = input.cvText ?? "";
   const extractedCvSkills = extractSkillsFromText(cvText);
@@ -962,6 +1061,7 @@ export function analyzeGapMock(input: GapAnalysisInput): GapAnalysisResult {
     summary,
     roadmap,
     provider: "mock",
+    fallbackReason,
   };
 }
 
@@ -1150,7 +1250,8 @@ function mapLlmResult(
   );
 
   const scored = computeDeterministicScore(lockedAssessments);
-  const sanitizedRoadmap = sanitizeRoadmapResources(object.roadmap);
+  const locale: "en" | "vi" = input.locale === "vi" ? "vi" : "en";
+  const sanitizedRoadmap = sanitizeRoadmapResources(object.roadmap, locale);
   const roadmap = input.roadmapContext
     ? reconcileRoadmapToBudget(sanitizedRoadmap, input.roadmapContext)
     : sanitizedRoadmap;
@@ -1166,6 +1267,7 @@ function mapLlmResult(
     summary: object.summary,
     roadmap,
     provider,
+    fallbackReason: null,
   };
 }
 
@@ -1182,7 +1284,7 @@ export async function analyzeCareerGap(
   const openAiKey = process.env.OPENAI_API_KEY?.trim();
 
   if (!deepseekKey && !geminiKey && !openAiKey) {
-    return analyzeGapMock(input);
+    return analyzeGapMock(input, "no_api_key");
   }
 
   const extractedCvSkills = extractSkillsFromText(input.cvText ?? "");
@@ -1211,8 +1313,11 @@ export async function analyzeCareerGap(
         extractedCvSkills,
         "deepseek",
       );
-    } catch {
-      // Fall through to Gemini/OpenAI if configured, otherwise Smart Mock fallback
+    } catch (err) {
+      console.warn(
+        `[gap-analyzer] provider "deepseek" failed, falling back:`,
+        err instanceof Error ? err.message : String(err),
+      );
     }
   }
 
@@ -1232,8 +1337,11 @@ export async function analyzeCareerGap(
         extractedCvSkills,
         "gemini",
       );
-    } catch {
-      // Fall through to OpenAI if configured, otherwise Smart Mock fallback
+    } catch (err) {
+      console.warn(
+        `[gap-analyzer] provider "gemini" failed, falling back:`,
+        err instanceof Error ? err.message : String(err),
+      );
     }
   }
 
@@ -1253,10 +1361,13 @@ export async function analyzeCareerGap(
         extractedCvSkills,
         "openai",
       );
-    } catch {
-      // Fall back cleanly to deterministic Smart Mock Engine
+    } catch (err) {
+      console.warn(
+        `[gap-analyzer] provider "openai" failed, falling back to mock:`,
+        err instanceof Error ? err.message : String(err),
+      );
     }
   }
 
-  return analyzeGapMock(input);
+  return analyzeGapMock(input, "provider_error");
 }
