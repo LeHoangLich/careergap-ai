@@ -976,6 +976,31 @@ async function main() {
     });
   }
 
+  // Deduplicate recruiter_upload applications by (jobId, candidateEmail) keeping newest
+  const uploadedApps = await prisma.jobApplication.findMany({
+    where: {
+      source: "recruiter_upload",
+      candidateEmail: { not: "" },
+    },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, jobId: true, candidateEmail: true },
+  });
+  const seenUploadKeys = new Set<string>();
+  const duplicateUploadIds: string[] = [];
+  for (const app of uploadedApps) {
+    const key = `${app.jobId}::${app.candidateEmail.trim().toLowerCase()}`;
+    if (seenUploadKeys.has(key)) {
+      duplicateUploadIds.push(app.id);
+    } else {
+      seenUploadKeys.add(key);
+    }
+  }
+  if (duplicateUploadIds.length > 0) {
+    await prisma.jobApplication.deleteMany({
+      where: { id: { in: duplicateUploadIds } },
+    });
+  }
+
   console.log(
     `Seeded CareerGap AI database: 1 demo user, ${COMPANIES.length} companies, ${JOBS.length} jobs, ${SKILL_TAGS.length} skill tags, ${ARTICLES.length} articles, ${DEFAULT_SKILL_RUBRICS.length} skill rubrics.`,
   );

@@ -78,9 +78,10 @@ export async function POST(request: Request) {
     const cleanedText = Array.isArray(text)
       ? normalizeExtractedPages(text)
       : normalizeExtractedPages([String(text ?? "")]);
+    const isLikelyScanned = cleanedText.length < 30;
 
     return NextResponse.json(
-      { text: cleanedText, pages: totalPages },
+      { text: cleanedText, pages: totalPages, isLikelyScanned },
       { status: 200 },
     );
   } catch {

@@ -286,8 +286,67 @@ describe("Recruiter AI Screener & Interview Questions", () => {
       { params: Promise.resolve({ id: targetAppId }) },
     );
     expect(q2Res.status).toBe(200);
-    const q2Data = (await q2Res.json()) as { cached: boolean };
+    const q2Data = (await q2Res.json()) as {
+      cached: boolean;
+      locale?: string;
+      localeMismatch?: boolean;
+    };
     expect(q2Data.cached).toBe(true);
+    expect(q2Data.locale).toBe("vi");
+    expect(q2Data.localeMismatch).toBe(false);
+
+    // Opposite locale without force reports localeMismatch: true
+    const qMismatchRes = await interviewQuestionsPost(
+      new Request(
+        `http://localhost/api/recruiter/applications/${targetAppId}/interview-questions`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...cookieHeader(tokenA) },
+          body: JSON.stringify({ locale: "en" }),
+        },
+      ),
+      { params: Promise.resolve({ id: targetAppId }) },
+    );
+    expect(qMismatchRes.status).toBe(200);
+    const qMismatchData = (await qMismatchRes.json()) as {
+      cached: boolean;
+      locale?: string;
+      localeMismatch?: boolean;
+    };
+    expect(qMismatchData.cached).toBe(true);
+    expect(qMismatchData.locale).toBe("vi");
+    expect(qMismatchData.localeMismatch).toBe(true);
+
+    // Uploading duplicate candidateEmail updates existing row instead of creating duplicate
+    const dupUploadRes = await screenBatchPost(
+      new Request(`http://localhost/api/recruiter/jobs/${job.id}/screen`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...cookieHeader(tokenA) },
+        body: JSON.stringify({
+          locale: "vi",
+          uploads: [
+            {
+              candidateName: "Alice Sample Updated",
+              candidateEmail: "ALICE.SAMPLE@test.local",
+              cvText:
+                "Senior Engineer with 5 years experience in TypeScript, Node.js, PostgreSQL, and Docker.",
+            },
+          ],
+        }),
+      }),
+      { params: Promise.resolve({ id: job.id }) },
+    );
+    expect(dupUploadRes.status).toBe(200);
+    const dupApps = await prisma.jobApplication.findMany({
+      where: {
+        jobId: job.id,
+        candidateEmail: { equals: "alice.sample@test.local", mode: "insensitive" },
+      },
+      select: { id: true, candidateName: true, screeningJson: true },
+    });
+    expect(dupApps).toHaveLength(1);
+    expect(dupApps[0]?.candidateName).toBe("Alice Sample Updated");
+    expect(dupApps[0]?.screeningJson).toContain('"locale":"vi"');
 
     // 0 unscored applications: returns 200 { screened: [], skipped: true } without consuming rate limit
     const prevLimit = process.env.RATE_LIMIT_RECRUITER_SCREEN_DAILY;

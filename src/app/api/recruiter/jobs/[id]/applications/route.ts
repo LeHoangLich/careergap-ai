@@ -65,6 +65,21 @@ export async function GET(
     .map((app) => {
       const effectiveMatchScore =
         app.matchScore ?? app.analysis?.matchScore ?? null;
+      const rawQuestions = app.interviewQuestionsJson
+        ? parseJson<
+            unknown[] | { locale?: string; questions?: unknown[] }
+          >(app.interviewQuestionsJson, [])
+        : [];
+      const interviewQuestions = Array.isArray(rawQuestions)
+        ? rawQuestions
+        : Array.isArray(rawQuestions?.questions)
+          ? rawQuestions.questions
+          : [];
+      const interviewQuestionsLocale =
+        !Array.isArray(rawQuestions) &&
+        (rawQuestions?.locale === "vi" || rawQuestions?.locale === "en")
+          ? rawQuestions.locale
+          : null;
       return {
         id: app.id,
         jobId: app.jobId,
@@ -80,9 +95,8 @@ export async function GET(
         screening: app.screeningJson
           ? parseJson<Record<string, unknown> | null>(app.screeningJson, null)
           : null,
-        interviewQuestions: app.interviewQuestionsJson
-          ? parseJson<unknown[]>(app.interviewQuestionsJson, [])
-          : [],
+        interviewQuestions,
+        interviewQuestionsLocale,
         createdAt: app.createdAt,
         updatedAt: app.updatedAt,
         analysis: app.analysis

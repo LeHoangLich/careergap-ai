@@ -61,7 +61,9 @@ interface RecruiterApplicationItem {
     summary: string;
     recommendation: "strong_fit" | "potential" | "weak_fit";
     provider: string;
+    locale?: "en" | "vi";
   } | null;
+  interviewQuestionsLocale?: "en" | "vi" | null;
   interviewQuestions?: Array<{
     skill: string;
     difficulty: "Core" | "Deep-Dive" | "Scenario";
@@ -472,6 +474,7 @@ export function RecruiterDashboard({
 
   const runBatchScreen = async (
     uploads?: Array<{ candidateName: string; candidateEmail?: string; cvText: string }>,
+    applicationIds?: string[],
   ) => {
     if (!selectedJobId || screeningBusy) return;
     setScreeningBusy(true);
@@ -483,6 +486,7 @@ export function RecruiterDashboard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(uploads && uploads.length > 0 ? { uploads } : {}),
+          ...(applicationIds && applicationIds.length > 0 ? { applicationIds } : {}),
           locale,
         }),
       });
@@ -574,6 +578,7 @@ export function RecruiterDashboard({
       );
       const data = (await res.json()) as {
         questions?: RecruiterApplicationItem["interviewQuestions"];
+        locale?: "en" | "vi" | null;
         error?: string;
       };
       if (!res.ok || !data.questions) {
@@ -582,7 +587,13 @@ export function RecruiterDashboard({
       }
       setApplications((prev) =>
         prev.map((a) =>
-          a.id === appId ? { ...a, interviewQuestions: data.questions } : a,
+          a.id === appId
+            ? {
+                ...a,
+                interviewQuestions: data.questions,
+                interviewQuestionsLocale: data.locale ?? locale,
+              }
+            : a,
         ),
       );
     } catch {
@@ -1312,11 +1323,38 @@ export function RecruiterDashboard({
                       return (
                         <div className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/40 p-4">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-800">
-                              <Sparkles className="h-4 w-4 text-brand-700" />
-                              {isVi ? "Kết quả phân tích AI" : "AI Match Breakdown"}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-800">
+                                <Sparkles className="h-4 w-4 text-brand-700" />
+                                {isVi ? "Kết quả phân tích AI" : "AI Match Breakdown"}
+                              </span>
+                              {selectedApp.screening?.provider && (
+                                <span className="rounded-md bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-muted ring-1 ring-line">
+                                  {selectedApp.screening.provider === "mock"
+                                    ? isVi
+                                      ? "Ước lượng Offline"
+                                      : "Offline Estimate"
+                                    : `${selectedApp.screening.provider.toUpperCase()} AI`}
+                                </span>
+                              )}
+                            </div>
                             <div className="flex items-center gap-2">
+                              {selectedApp.screening &&
+                                selectedApp.screening.locale !== locale && (
+                                  <button
+                                    type="button"
+                                    disabled={screeningBusy}
+                                    onClick={() =>
+                                      void runBatchScreen(undefined, [selectedApp.id])
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-lg border border-brand-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-60"
+                                  >
+                                    <RefreshCw className="h-3 w-3" />
+                                    {isVi
+                                      ? "Chấm lại Tiếng Việt"
+                                      : "Re-screen in English"}
+                                  </button>
+                                )}
                               {recBadge && (
                                 <span
                                   className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${recBadge.cls}`}
@@ -1396,9 +1434,13 @@ export function RecruiterDashboard({
                             )}
                             <span>
                               {selectedApp.interviewQuestions?.length
-                                ? isVi
-                                  ? "Tạo lại"
-                                  : "Regenerate"
+                                ? selectedApp.interviewQuestionsLocale !== locale
+                                  ? isVi
+                                    ? "Tạo lại bằng Tiếng Việt"
+                                    : "Regenerate in English"
+                                  : isVi
+                                    ? "Tạo lại"
+                                    : "Regenerate"
                                 : isVi
                                   ? "Tạo câu hỏi AI"
                                   : "Generate Questions"}

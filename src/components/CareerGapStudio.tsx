@@ -619,6 +619,7 @@ export function CareerGapStudio({
         });
         const data = (await res.json().catch(() => null)) as {
           text?: string;
+          isLikelyScanned?: boolean;
           error?: string;
         } | null;
 
@@ -633,7 +634,7 @@ export function CareerGapStudio({
         }
 
         const extracted = typeof data?.text === "string" ? data.text.trim() : "";
-        if (extracted.length > 0) {
+        if (extracted.length > 0 && !data?.isLikelyScanned) {
           setCvText(extracted);
           setUploadNotice(
             isVi
@@ -641,10 +642,13 @@ export function CareerGapStudio({
               : `Extracted readable text from ${file.name}. Review or edit your CV content below.`,
           );
         } else {
+          if (extracted.length > 0) {
+            setCvText(extracted);
+          }
           setUploadNotice(
             isVi
-              ? `Tệp ${file.name} dạng ảnh quét hoặc không chứa lớp văn bản — vui lòng dán nội dung CV trực tiếp vào ô văn bản bên dưới.`
-              : `${file.name} appears to be scanned or has no text layer — please paste or edit your CV text directly below.`,
+              ? `Tệp ${file.name} có thể là PDF dạng ảnh quét (không có lớp văn bản rõ ràng) — vui lòng dán nội dung CV trực tiếp vào ô bên dưới để AI phân tích chính xác.`
+              : `${file.name} appears to be an image/scanned PDF without a readable text layer — please paste your CV text directly below for accurate AI analysis.`,
           );
         }
       } else {

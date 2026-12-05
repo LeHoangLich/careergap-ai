@@ -171,25 +171,49 @@ export async function POST(
         locale,
       });
 
-      const created = await prisma.jobApplication.create({
-        data: {
-          jobId: job.id,
-          candidateId: null,
-          candidateName: item.candidateName,
-          candidateEmail: item.candidateEmail || "",
-          cvText: item.cvText,
-          source: "recruiter_upload",
-          status: "pending",
-          matchScore: result.matchScore,
-          screeningJson: JSON.stringify(result),
-        },
-        select: { id: true, candidateName: true, candidateEmail: true },
-      });
+      const normalizedEmail = (item.candidateEmail ?? "").trim();
+      const existingByEmail = normalizedEmail
+        ? await prisma.jobApplication.findFirst({
+            where: {
+              jobId: job.id,
+              candidateEmail: { equals: normalizedEmail, mode: "insensitive" },
+            },
+            orderBy: { updatedAt: "desc" },
+            select: { id: true },
+          })
+        : null;
+
+      const saved = existingByEmail
+        ? await prisma.jobApplication.update({
+            where: { id: existingByEmail.id },
+            data: {
+              candidateName: item.candidateName,
+              candidateEmail: normalizedEmail,
+              cvText: item.cvText,
+              matchScore: result.matchScore,
+              screeningJson: JSON.stringify(result),
+            },
+            select: { id: true, candidateName: true, candidateEmail: true },
+          })
+        : await prisma.jobApplication.create({
+            data: {
+              jobId: job.id,
+              candidateId: null,
+              candidateName: item.candidateName,
+              candidateEmail: normalizedEmail,
+              cvText: item.cvText,
+              source: "recruiter_upload",
+              status: "pending",
+              matchScore: result.matchScore,
+              screeningJson: JSON.stringify(result),
+            },
+            select: { id: true, candidateName: true, candidateEmail: true },
+          });
 
       screened.push({
-        id: created.id,
-        candidateName: created.candidateName,
-        candidateEmail: created.candidateEmail,
+        id: saved.id,
+        candidateName: saved.candidateName,
+        candidateEmail: saved.candidateEmail,
         matchScore: result.matchScore,
         recommendation: result.recommendation,
         provider: result.provider,

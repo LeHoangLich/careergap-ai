@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRecruiter } from "@/lib/auth-cookie";
 import { parseJson, parseJsonArray, prisma } from "@/lib/db";
-import { LOCALE_COOKIE, parseLocaleCookie } from "@/lib/i18n";
+import { LOCALE_COOKIE, parseLocaleCookie, type Locale } from "@/lib/i18n";
 import {
   consumeInterviewQuestionsRateLimit,
   extractClientIp,
@@ -20,6 +20,28 @@ const requestSchema = z.object({
   force: z.boolean().optional().default(false),
   locale: z.enum(["en", "vi"]).optional(),
 });
+
+function parseStoredInterviewQuestions(raw: string | null): {
+  questions: InterviewQuestionItem[];
+  locale: Locale | null;
+} {
+  if (!raw) {
+    return { questions: [], locale: null };
+  }
+  const parsed = parseJson<
+    InterviewQuestionItem[] | { locale?: Locale; questions?: InterviewQuestionItem[] }
+  >(raw, []);
+  if (Array.isArray(parsed)) {
+    return { questions: parsed, locale: null };
+  }
+  if (parsed && typeof parsed === "object" && Array.isArray(parsed.questions)) {
+    return {
+      questions: parsed.questions,
+      locale: parsed.locale === "vi" || parsed.locale === "en" ? parsed.locale : null,
+    };
+  }
+  return { questions: [], locale: null };
+}
 
 export async function POST(
   request: Request,
@@ -94,13 +116,16 @@ export async function POST(
     );
 
   if (!force && application.interviewQuestionsJson) {
-    const cachedQuestions = parseJson<InterviewQuestionItem[]>(
-      application.interviewQuestionsJson,
-      [],
-    );
-    if (cachedQuestions.length > 0) {
+    const stored = parseStoredInterviewQuestions(application.interviewQuestionsJson);
+    if (stored.questions.length > 0) {
+      const localeMismatch = stored.locale !== null && stored.locale !== locale;
       return NextResponse.json(
-        { questions: cachedQuestions, cached: true },
+        {
+          questions: stored.questions,
+          locale: stored.locale,
+          localeMismatch,
+          cached: true,
+        },
         { status: 200 },
       );
     }
@@ -184,13 +209,18 @@ export async function POST(
   await prisma.jobApplication.update({
     where: { id: application.id },
     data: {
-      interviewQuestionsJson: JSON.stringify(generated.questions),
+      interviewQuestionsJson: JSON.stringify({
+        locale,
+        questions: generated.questions,
+      }),
     },
   });
 
   return NextResponse.json(
     {
       questions: generated.questions,
+      locale,
+      localeMismatch: false,
       provider: generated.provider,
       cached: false,
       rateLimit: {

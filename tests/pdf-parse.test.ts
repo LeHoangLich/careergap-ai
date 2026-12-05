@@ -88,12 +88,66 @@ describe("POST /api/cv/parse-pdf & PDF cleanup", () => {
       }),
     );
     expect(res.status).toBe(200);
-    const data = (await res.json()) as { text: string; pages: number };
+    const data = (await res.json()) as {
+      text: string;
+      pages: number;
+      isLikelyScanned?: boolean;
+    };
     expect(data.pages).toBe(1);
+    expect(data.isLikelyScanned).toBe(false);
     expect(data.text).toContain("Nguyen Minh Khoa");
     expect(data.text).toContain(".NET, React, and PostgreSQL");
     expect(data.text).not.toContain("react-pdf");
     expect(data.text).not.toContain("þÿ");
+  });
+
+  it("flags image/empty PDFs with isLikelyScanned: true", async () => {
+    const emptyCompressed = deflateSync(Buffer.from("BT\nET", "latin1"));
+    const objects = [
+      "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+      "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+      "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>\nendobj\n",
+      `4 0 obj\n<< /Filter /FlateDecode /Length ${emptyCompressed.length} >>\nstream\n`,
+      "\nendstream\nendobj\n",
+    ];
+    const header = Buffer.from("%PDF-1.4\n", "latin1");
+    const body = Buffer.concat([
+      header,
+      Buffer.from(objects.slice(0, 4).join(""), "latin1"),
+      emptyCompressed,
+      Buffer.from(objects[4], "latin1"),
+    ]);
+    const offsets = [1, 2, 3, 4].map((id) =>
+      body.indexOf(Buffer.from(`${id} 0 obj\n`, "latin1")),
+    );
+    const xrefLines = ["xref\n0 5\n0000000000 65535 f \n"];
+    for (const off of offsets) {
+      xrefLines.push(`${String(off).padStart(10, "0")} 00000 n \n`);
+    }
+    const xrefBuf = Buffer.from(
+      `${xrefLines.join("")}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${body.length}\n%%EOF\n`,
+      "latin1",
+    );
+    const pdfBytes = new Uint8Array(Buffer.concat([body, xrefBuf]));
+
+    const form = new FormData();
+    form.append(
+      "file",
+      new File([pdfBytes], "scanned.pdf", { type: "application/pdf" }),
+    );
+    const res = await parsePdfPost(
+      new Request("http://localhost:3000/api/cv/parse-pdf", {
+        method: "POST",
+        body: form,
+      }),
+    );
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as {
+      text: string;
+      isLikelyScanned?: boolean;
+    };
+    expect(data.text).toBe("");
+    expect(data.isLikelyScanned).toBe(true);
   });
 
   it("extractReadablePdfText does not leak raw metadata when no uncompressed BT..ET blocks exist", async () => {

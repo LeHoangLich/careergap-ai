@@ -35,6 +35,7 @@ export interface RecruiterScreeningResult {
   summary: string;
   recommendation: ScreeningRecommendation;
   provider: GapAiProvider;
+  locale?: Locale;
 }
 
 export interface InterviewQuestionItem {
@@ -229,8 +230,11 @@ async function generateObjectWithProviderFallback<TSchema extends z.ZodTypeAny>(
           : {}),
       });
       return { object, provider: "deepseek" };
-    } catch {
-      // Fall through to Gemini/OpenAI
+    } catch (err) {
+      console.warn(
+        `[recruiter-screener] provider "deepseek" failed, falling back:`,
+        err instanceof Error ? err.message : String(err),
+      );
     }
   }
 
@@ -247,8 +251,11 @@ async function generateObjectWithProviderFallback<TSchema extends z.ZodTypeAny>(
           : {}),
       });
       return { object, provider: "gemini" };
-    } catch {
-      // Fall through to OpenAI
+    } catch (err) {
+      console.warn(
+        `[recruiter-screener] provider "gemini" failed, falling back:`,
+        err instanceof Error ? err.message : String(err),
+      );
     }
   }
 
@@ -265,8 +272,11 @@ async function generateObjectWithProviderFallback<TSchema extends z.ZodTypeAny>(
           : {}),
       });
       return { object, provider: "openai" };
-    } catch {
-      // Fall back to deterministic mock
+    } catch (err) {
+      console.warn(
+        `[recruiter-screener] provider "openai" failed, falling back to mock:`,
+        err instanceof Error ? err.message : String(err),
+      );
     }
   }
 
@@ -379,6 +389,7 @@ function screenCandidateMock(input: {
     summary,
     recommendation,
     provider: "mock",
+    locale: input.locale,
   };
 }
 
@@ -445,6 +456,7 @@ export async function screenCandidateForJob(input: {
       summary: llmResult.object.summary,
       recommendation: deriveRecommendation(scored.matchScore),
       provider: llmResult.provider,
+      locale,
     };
   }
 
