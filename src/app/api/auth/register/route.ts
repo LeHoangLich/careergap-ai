@@ -10,6 +10,7 @@ import { mergeAnonHistoryToUser } from "@/lib/auth-cookie";
 import { prisma } from "@/lib/db";
 import { AUTH_COOKIE } from "@/lib/i18n";
 import { sendNotificationEmail } from "@/lib/mailer";
+import { consumeAuthRateLimit, extractClientIp } from "@/lib/rate-limit";
 
 const PHONE_REGEX = /^[+\d][\d\s-]{8,18}$/;
 
@@ -55,6 +56,22 @@ export async function POST(request: Request) {
     const message =
       parsed.error.issues[0]?.message ?? "Invalid registration payload.";
     return NextResponse.json({ error: message }, { status: 400 });
+  }
+
+  const rate = await consumeAuthRateLimit({
+    ip: extractClientIp(request),
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many registration attempts. Please try again later.",
+        retryAfterSeconds: rate.retryAfterSeconds,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      },
+    );
   }
 
   const role = parsed.data.role;

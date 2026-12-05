@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { extractText } from "unpdf";
+import { getAuthenticatedUser } from "@/lib/auth-cookie";
+import { consumePdfParseRateLimit, extractClientIp } from "@/lib/rate-limit";
 
 export const maxDuration = 30;
 
@@ -33,6 +35,24 @@ function normalizeExtractedPages(pages: string[]): string {
 }
 
 export async function POST(request: Request) {
+  const user = await getAuthenticatedUser(request);
+  const rate = await consumePdfParseRateLimit({
+    userId: user?.id ?? null,
+    ip: extractClientIp(request),
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        error: "Daily PDF parsing limit reached. Please try again later.",
+        retryAfterSeconds: rate.retryAfterSeconds,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      },
+    );
+  }
+
   let formData: FormData;
   try {
     formData = await request.formData();

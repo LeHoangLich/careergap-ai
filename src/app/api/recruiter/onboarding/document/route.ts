@@ -64,17 +64,31 @@ export async function POST(request: Request) {
 
   const company = await prisma.company.findUnique({
     where: { id: auth.user.companyId },
-    select: { id: true, verificationStatus: true },
+    select: { id: true, ownerId: true, verificationStatus: true },
   });
 
   if (!company) {
     return NextResponse.json({ error: "Company not found." }, { status: 404 });
   }
 
+  if (company.ownerId && company.ownerId !== auth.user.id) {
+    return NextResponse.json(
+      { error: "Only the company owner can submit verification documents." },
+      { status: 403 },
+    );
+  }
+
   if (company.verificationStatus === "verified") {
     return NextResponse.json(
       { error: "Company is already verified." },
       { status: 400 },
+    );
+  }
+
+  if (company.verificationStatus === "pending_review") {
+    return NextResponse.json(
+      { error: "A verification document is already pending review." },
+      { status: 409 },
     );
   }
 

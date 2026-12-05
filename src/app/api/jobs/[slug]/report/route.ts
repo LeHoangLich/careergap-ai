@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAuthenticatedUser } from "@/lib/auth-cookie";
 import { prisma } from "@/lib/db";
+import { consumeJobReportRateLimit, extractClientIp } from "@/lib/rate-limit";
 
 const reportJobSchema = z.object({
   reason: z.string().trim().min(3, "Reason must be at least 3 characters.").max(120),
@@ -40,6 +41,23 @@ export async function POST(
 
   if (!job) {
     return NextResponse.json({ error: "Job not found." }, { status: 404 });
+  }
+
+  const rate = await consumeJobReportRateLimit({
+    userId: auth.user.id,
+    ip: extractClientIp(request),
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        error: "Daily job report limit reached. Please try again later.",
+        retryAfterSeconds: rate.retryAfterSeconds,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      },
+    );
   }
 
   const report = await prisma.jobReport.create({

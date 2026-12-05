@@ -48,6 +48,8 @@ export async function GET(
       "Content-Type": verification.documentMime,
       "Content-Disposition": `inline; filename="${safeFilename}"`,
       "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
     },
   });
 }

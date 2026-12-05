@@ -12,6 +12,16 @@ export function parsePositiveIntEnv(name: string, fallback: number): number {
 }
 
 export function extractClientIp(request: Request): string {
+  const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (vercelIp) {
+    return vercelIp;
+  }
+
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) {
+    return cfIp;
+  }
+
   const forwardedFor = request.headers.get("x-forwarded-for");
   if (forwardedFor) {
     const firstIp = forwardedFor.split(",")[0]?.trim();
@@ -335,6 +345,74 @@ export async function consumeCvRewriteRateLimit(params: {
       userEnvName: "RATE_LIMIT_REWRITE_USER_DAILY",
       userDefault: 30,
       minIpCeiling: 60,
+    }),
+  );
+}
+
+export async function consumeAuthRateLimit(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  return consumeRateLimitWithContext(
+    getRateLimitContext(params, {
+      prefix: "auth:",
+      anonEnvName: "RATE_LIMIT_AUTH_DAILY",
+      anonDefault: 60,
+      userEnvName: "RATE_LIMIT_AUTH_DAILY",
+      userDefault: 60,
+      minIpCeiling: 60,
+    }),
+  );
+}
+
+export async function consumePdfParseRateLimit(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  return consumeRateLimitWithContext(
+    getRateLimitContext(params, {
+      prefix: "pdf-parse:",
+      anonEnvName: "RATE_LIMIT_PDF_ANON_DAILY",
+      anonDefault: 40,
+      userEnvName: "RATE_LIMIT_PDF_USER_DAILY",
+      userDefault: 80,
+      minIpCeiling: 120,
+    }),
+  );
+}
+
+export async function consumeFeedbackRateLimit(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  return consumeRateLimitWithContext(
+    getRateLimitContext(params, {
+      prefix: "feedback:",
+      anonEnvName: "RATE_LIMIT_FEEDBACK_DAILY",
+      anonDefault: 30,
+      userEnvName: "RATE_LIMIT_FEEDBACK_DAILY",
+      userDefault: 30,
+      minIpCeiling: 60,
+    }),
+  );
+}
+
+export async function consumeJobReportRateLimit(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  return consumeRateLimitWithContext(
+    getRateLimitContext(params, {
+      prefix: "job-report:",
+      anonEnvName: "RATE_LIMIT_REPORT_DAILY",
+      anonDefault: 20,
+      userEnvName: "RATE_LIMIT_REPORT_DAILY",
+      userDefault: 20,
+      minIpCeiling: 40,
     }),
   );
 }

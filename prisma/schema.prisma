@@ -38,6 +38,9 @@ model User {
   reviewedReports        JobReport[]                  @relation("ReportReviewer")
 
   @@index([companyId])
+  @@index([emailVerifyTokenHash])
+  @@index([role, accountStatus])
+  @@index([deletedAt])
 }
 
 model Company {
@@ -69,6 +72,10 @@ model Company {
   users                User[]
   joinRequests         CompanyJoinRequest[]
   verificationRequests CompanyVerificationRequest[]
+
+  @@index([verificationStatus])
+  @@index([ownerId])
+  @@index([isTopEmployer])
 }
 
 model Job {
@@ -99,6 +106,11 @@ model Job {
   analyses         CareerGapAnalysis[]
   applications     JobApplication[]
   reports          JobReport[]
+
+  @@index([companyId])
+  @@index([isActive, moderationStatus, createdAt])
+  @@index([citySlug])
+  @@index([moderationStatus])
 }
 
 model SkillTag {
@@ -178,6 +190,8 @@ model JobApplication {
   @@unique([jobId, candidateId])
   @@index([jobId])
   @@index([candidateId])
+  @@index([jobId, candidateEmail])
+  @@index([analysisId])
 }
 
 model Feedback {
@@ -246,6 +260,7 @@ model CompanyVerificationRequest {
 
   @@index([companyId])
   @@index([status])
+  @@index([createdAt])
 }
 
 model AdminAuditLog {
@@ -261,6 +276,7 @@ model AdminAuditLog {
 
   @@index([adminId])
   @@index([targetType, targetId])
+  @@index([createdAt])
 }
 
 model JobReport {
@@ -280,4 +296,6 @@ model JobReport {
 
   @@index([jobId])
   @@index([status])
+  @@index([reporterId])
+  @@index([jobId, reporterId])
 }

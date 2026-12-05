@@ -8,10 +8,14 @@ import {
 import { mergeAnonHistoryToUser } from "@/lib/auth-cookie";
 import { parseJsonArray, prisma } from "@/lib/db";
 import { AUTH_COOKIE } from "@/lib/i18n";
+import { consumeAuthRateLimit, extractClientIp } from "@/lib/rate-limit";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Please provide a valid email address."),
-  password: z.string().min(1, "Password is required."),
+  password: z
+    .string()
+    .min(1, "Password is required.")
+    .max(128, "Password must not exceed 128 characters."),
 });
 
 export async function POST(request: Request) {
@@ -36,6 +40,22 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     const message = parsed.error.issues[0]?.message ?? "Invalid login payload.";
     return NextResponse.json({ error: message }, { status: 400 });
+  }
+
+  const rate = await consumeAuthRateLimit({
+    ip: extractClientIp(request),
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many authentication attempts. Please try again later.",
+        retryAfterSeconds: rate.retryAfterSeconds,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      },
+    );
   }
 
   const email = parsed.data.email.toLowerCase();

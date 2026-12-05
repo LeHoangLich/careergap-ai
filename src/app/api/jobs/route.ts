@@ -53,6 +53,29 @@ export async function GET(request: Request) {
     level: levelParam,
   });
 
+  const rawLimit = searchParams.get("limit");
+  if (rawLimit !== null) {
+    const parsedLimit = Number.parseInt(rawLimit, 10);
+    const limit =
+      Number.isFinite(parsedLimit) && parsedLimit > 0
+        ? Math.min(100, parsedLimit)
+        : 20;
+    const rawPage = Number.parseInt(searchParams.get("page") ?? "1", 10);
+    const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+    const start = (page - 1) * limit;
+    const pagedJobs = jobs.slice(start, start + limit).map(sanitizePublicJob);
+
+    return NextResponse.json(
+      {
+        total: jobs.length,
+        page,
+        limit,
+        jobs: pagedJobs,
+      },
+      { status: 200 },
+    );
+  }
+
   return NextResponse.json(
     {
       total: jobs.length,

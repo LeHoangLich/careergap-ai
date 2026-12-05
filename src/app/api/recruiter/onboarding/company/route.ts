@@ -19,7 +19,15 @@ const companyOnboardingSchema = z.object({
     .enum(["Ho Chi Minh", "Ha Noi", "Da Nang", "Remote"])
     .default("Ho Chi Minh"),
   companySize: z.string().trim().min(1).max(60),
-  website: z.string().trim().url().optional().or(z.literal("")),
+  website: z
+    .string()
+    .trim()
+    .url()
+    .refine((val) => /^https?:\/\//i.test(val), {
+      message: "Website URL must use http:// or https://.",
+    })
+    .optional()
+    .or(z.literal("")),
   representativeName: z.string().trim().min(2).max(100),
   industry: z.string().trim().min(2).max(80).default("Software & Technology"),
 });

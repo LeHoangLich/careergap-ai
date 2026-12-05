@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { consumeFeedbackRateLimit, extractClientIp } from "@/lib/rate-limit";
 
 const feedbackSchema = z.object({
-  topic: z.string().trim().min(1, "Topic is required."),
+  topic: z
+    .string()
+    .trim()
+    .min(1, "Topic is required.")
+    .max(120, "Topic must be at most 120 characters."),
   email: z.string().trim().email("Please provide a valid email address."),
   rating: z.number().int().min(1).max(5).default(5),
   detail: z
@@ -36,6 +41,22 @@ export async function POST(request: Request) {
     const message =
       parsed.error.issues[0]?.message ?? "Invalid feedback submission.";
     return NextResponse.json({ error: message }, { status: 400 });
+  }
+
+  const rate = await consumeFeedbackRateLimit({
+    ip: extractClientIp(request),
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many feedback submissions today. Please try again later.",
+        retryAfterSeconds: rate.retryAfterSeconds,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      },
+    );
   }
 
   const record = await prisma.feedback.create({
