@@ -181,6 +181,7 @@ export function RecruiterDashboard({
   const [rawJdText, setRawJdText] = useState("");
   const [parsingJd, setParsingJd] = useState(false);
   const [savingJob, setSavingJob] = useState(false);
+  const [togglingJobId, setTogglingJobId] = useState<string | null>(null);
 
   // Applications tab state
   const [selectedJobId, setSelectedJobId] = useState<string>("");
@@ -453,21 +454,38 @@ export function RecruiterDashboard({
   };
 
   const handleToggleJobActive = async (job: RecruiterJobItem) => {
+    if (togglingJobId) return;
+    setTogglingJobId(job.id);
     setError(null);
-    const res = await fetch(`/api/recruiter/jobs/${job.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: !job.isActive }),
-    });
-    if (res.ok) {
-      setJobs((prev) =>
-        prev.map((item) =>
-          item.id === job.id ? { ...item, isActive: !item.isActive } : item,
-        ),
+    try {
+      const res = await fetch(`/api/recruiter/jobs/${job.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: !job.isActive }),
+      });
+      if (res.ok) {
+        setJobs((prev) =>
+          prev.map((item) =>
+            item.id === job.id ? { ...item, isActive: !item.isActive } : item,
+          ),
+        );
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(
+          data.error ??
+            (isVi
+              ? "Không thể cập nhật trạng thái tin tuyển dụng."
+              : "Could not update job status."),
+        );
+      }
+    } catch {
+      setError(
+        isVi
+          ? "Lỗi kết nối khi cập nhật trạng thái tin tuyển dụng."
+          : "Network error while updating job status.",
       );
-    } else {
-      const data = (await res.json()) as { error?: string };
-      setError(data.error ?? "Could not update job status.");
+    } finally {
+      setTogglingJobId(null);
     }
   };
 
@@ -491,7 +509,21 @@ export function RecruiterDashboard({
           }
           return next;
         });
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(
+          data.error ??
+            (isVi
+              ? "Không thể cập nhật trạng thái ứng viên."
+              : "Could not update candidate status."),
+        );
       }
+    } catch {
+      setError(
+        isVi
+          ? "Lỗi kết nối khi cập nhật trạng thái ứng viên."
+          : "Network error while updating candidate status.",
+      );
     } finally {
       setUpdatingAppId(null);
     }
@@ -549,19 +581,44 @@ export function RecruiterDashboard({
     setError(null);
     try {
       const uploads: Array<{ candidateName: string; cvText: string }> = [];
+      let lastParseError: string | null = null;
       for (const file of files) {
+        if (file.size > 5 * 1024 * 1024) {
+          lastParseError = isVi
+            ? `Tệp ${file.name} vượt quá giới hạn 5 MB.`
+            : `${file.name} exceeds the 5 MB limit.`;
+          continue;
+        }
+
         let cvText = "";
-        if (file.name.toLowerCase().endsWith(".pdf")) {
+        const needsServerParse =
+          /\.(pdf|docx|doc|png|jpe?g|webp)$/i.test(file.name) ||
+          [
+            "application/pdf",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/msword",
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+          ].includes(file.type);
+
+        if (needsServerParse) {
           const fd = new FormData();
           fd.append("file", file);
-          const parseRes = await fetch("/api/cv/parse-pdf", {
+          const parseRes = await fetch("/api/cv/parse-file", {
             method: "POST",
             body: fd,
           });
-          const parseData = (await parseRes.json()) as { text?: string };
-          cvText = parseData.text ?? "";
+          const parseData = (await parseRes.json().catch(() => null)) as {
+            text?: string;
+            error?: string;
+          } | null;
+          if (!parseRes.ok && parseData?.error) {
+            lastParseError = parseData.error;
+          }
+          cvText = parseData?.text ?? "";
         } else {
-          cvText = await file.text();
+          cvText = (await file.text()).slice(0, 20_000);
         }
         if (cvText.trim().length >= 30) {
           uploads.push({
@@ -573,9 +630,10 @@ export function RecruiterDashboard({
 
       if (uploads.length === 0) {
         setError(
-          isVi
-            ? "Không trích xuất được nội dung CV hợp lệ (tối thiểu 30 ký tự)."
-            : "No valid CV text (>= 30 chars) extracted from selected files.",
+          lastParseError ??
+            (isVi
+              ? "Không trích xuất được nội dung CV hợp lệ (tối thiểu 30 ký tự)."
+              : "No valid CV text (>= 30 chars) extracted from selected files."),
         );
         setScreeningBusy(false);
         return;
@@ -1204,13 +1262,13 @@ export function RecruiterDashboard({
                   <Upload className="h-3.5 w-3.5" />
                   <span>
                     {isVi
-                      ? "Tải lên tối đa 5 CV (PDF/TXT)"
-                      : "Upload up to 5 CVs (PDF/TXT)"}
+                      ? "Tải lên tối đa 5 CV (PDF/DOCX/Ảnh/TXT)"
+                      : "Upload up to 5 CVs (PDF/DOCX/IMG/TXT)"}
                   </span>
                   <input
                     type="file"
                     multiple
-                    accept=".pdf,.txt,.md"
+                    accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.txt,.md"
                     disabled={screeningBusy}
                     onChange={handleBatchFilesUpload}
                     className="hidden"

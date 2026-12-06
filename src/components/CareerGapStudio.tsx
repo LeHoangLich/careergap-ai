@@ -132,129 +132,7 @@ KINH NGHIỆM LÀM VIỆC
 • Senior Full-Stack Engineer — Phát triển nền tảng giao diện hiệu năng cao với React, Next.js, TypeScript và Tailwind CSS.
 • Backend Developer — Xây dựng hệ thống Microservices trên Node.js, PostgreSQL, SQL, Redis và quản lý mã nguồn bằng Git.`;
 
-const PDF_SYNTAX_NOISE =
-  /^(?:obj|endobj|stream|endstream|xref|trailer|startxref|FlateDecode|Filter|Length|Type|Font|Page|Pages|Catalog|Resources|ProcSet|MediaBox|Parent|Kids|Count|Subtype|BaseFont|Encoding|WinAnsiEncoding|Identity-H)$/i;
-
-function decodePdfEscapes(raw: string): string {
-  let out = "";
-  for (let i = 0; i < raw.length; i += 1) {
-    const ch = raw[i];
-    if (ch !== "\\") {
-      out += ch;
-      continue;
-    }
-
-    const next = raw[i + 1];
-    if (next === undefined) break;
-
-    if (next === "n") {
-      out += "\n";
-      i += 1;
-    } else if (next === "r") {
-      out += " ";
-      i += 1;
-    } else if (next === "t") {
-      out += " ";
-      i += 1;
-    } else if (next === "(" || next === ")" || next === "\\") {
-      out += next;
-      i += 1;
-    } else if (/[0-7]/.test(next)) {
-      const octal = raw.slice(i + 1, i + 4).match(/^[0-7]{1,3}/)?.[0] ?? next;
-      const code = parseInt(octal, 8);
-      if (code >= 32 && code <= 126) {
-        out += String.fromCharCode(code);
-      }
-      i += octal.length;
-    } else {
-      out += next;
-      i += 1;
-    }
-  }
-  return out;
-}
-
-function extractPdfOperatorsText(content: string): string[] {
-  const fragments: string[] = [];
-  const btBlocks = content.match(/\bBT\b[\s\S]*?\bET\b/g) ?? [];
-
-  for (const block of btBlocks) {
-    const literalRegex = /\((?:\\.|[^\\()])*\)/g;
-    let match: RegExpExecArray | null = literalRegex.exec(block);
-    while (match) {
-      const inner = match[0].slice(1, -1);
-      const decoded = decodePdfEscapes(inner)
-        .replace(/[^\x20-\x7E\u00A0-\u1EF9\n]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-      if (decoded.length >= 2 && !PDF_SYNTAX_NOISE.test(decoded)) {
-        fragments.push(decoded);
-      }
-      match = literalRegex.exec(block);
-    }
-  }
-
-  return fragments;
-}
-
-async function tryInflateStream(
-  chunk: Uint8Array,
-  format: "deflate" | "deflate-raw",
-): Promise<string | null> {
-  if (typeof DecompressionStream === "undefined") {
-    return null;
-  }
-
-  try {
-    const ds = new DecompressionStream(format);
-    const writer = ds.writable.getWriter();
-    const writePromise = writer.write(new Uint8Array(chunk)).then(() => writer.close());
-    const responseTextPromise = new Response(ds.readable).text();
-    const [, text] = await Promise.all([writePromise, responseTextPromise]);
-    return text;
-  } catch {
-    return null;
-  }
-}
-
-export async function extractReadablePdfText(bytes: Uint8Array): Promise<string> {
-  const latin1 = new TextDecoder("latin1").decode(bytes);
-  const collected: string[] = [];
-
-  // 1. Extract uncompressed PDF text operators first
-  collected.push(...extractPdfOperatorsText(latin1));
-
-  // 2. Attempt decompressing FlateDecode stream blocks (up to first 24 streams for speed)
-  const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
-  let streamMatch: RegExpExecArray | null = streamRegex.exec(latin1);
-  let streamCount = 0;
-
-  while (streamMatch && streamCount < 24) {
-    streamCount += 1;
-    const rawStream = streamMatch[1];
-    if (rawStream && rawStream.length > 0 && rawStream.length < 512_000) {
-      const streamBytes = new Uint8Array(rawStream.length);
-      for (let i = 0; i < rawStream.length; i += 1) {
-        streamBytes[i] = rawStream.charCodeAt(i) & 0xff;
-      }
-
-      const inflated =
-        (await tryInflateStream(streamBytes, "deflate")) ??
-        (await tryInflateStream(streamBytes, "deflate-raw"));
-
-      if (inflated) {
-        collected.push(...extractPdfOperatorsText(inflated));
-      }
-    }
-    streamMatch = streamRegex.exec(latin1);
-  }
-
-  if (collected.length > 0) {
-    return collected.join(" ").replace(/\s+/g, " ").trim();
-  }
-
-  return "";
-}
+export { extractReadablePdfText } from "@/lib/pdf-client-fallback";
 
 function getScoreTheme(score: number) {
   if (score >= 75) {
@@ -403,6 +281,7 @@ export function CareerGapStudio({
     retryAfterSeconds: number;
   } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [checkedActions, setCheckedActions] = useState<Record<string, boolean>>(
     {},
   );
@@ -412,6 +291,7 @@ export function CareerGapStudio({
   const [rewriteError, setRewriteError] = useState<string | null>(null);
   const [rewriteProvider, setRewriteProvider] = useState<string | null>(null);
   const [copiedBulletIdx, setCopiedBulletIdx] = useState<number | null>(null);
+  const [appliedBulletIdx, setAppliedBulletIdx] = useState<number | null>(null);
   const [aiFeedbackById, setAiFeedbackById] = useState<
     Record<string, "helpful" | "inaccurate" | "submitting">
   >({});
@@ -421,11 +301,13 @@ export function CareerGapStudio({
     setRewriteError(null);
     setRewriteProvider(null);
     setCopiedBulletIdx(null);
+    setAppliedBulletIdx(null);
   }, [activeAnalysis?.id]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const formTopRef = useRef<HTMLFormElement | null>(null);
   const resultsTopRef = useRef<HTMLDivElement | null>(null);
+  const analyzeAbortRef = useRef<AbortController | null>(null);
   const userEditedSkillsRef = useRef<boolean>(false);
   const checkedActionsRef = useRef<Record<string, boolean>>({});
   const saveQueueRef = useRef<Record<string, Promise<void>>>({});
@@ -647,55 +529,105 @@ export function CareerGapStudio({
     setUploadedFileName(file.name);
 
     try {
-      const lowerName = file.name.toLowerCase();
-      if (lowerName.endsWith(".pdf") || file.type === "application/pdf") {
+      const maxFileBytes = 5 * 1024 * 1024;
+      if (file.size > maxFileBytes) {
+        setErrorMessage(
+          isVi
+            ? `Tệp ${file.name} vượt quá giới hạn 5 MB. Vui lòng chọn tệp nhỏ hơn hoặc dán nội dung CV.`
+            : `${file.name} exceeds the 5 MB limit. Please choose a smaller file or paste your CV text.`,
+        );
+        return;
+      }
+
+      const needsServerParse =
+        /\.(pdf|docx|doc|png|jpe?g|webp)$/i.test(file.name) ||
+        [
+          "application/pdf",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "application/msword",
+          "image/png",
+          "image/jpeg",
+          "image/webp",
+        ].includes(file.type);
+
+      if (needsServerParse) {
         const formData = new FormData();
         formData.append("file", file);
-        const res = await fetch("/api/cv/parse-pdf", {
+        const res = await fetch("/api/cv/parse-file", {
           method: "POST",
           body: formData,
         });
         const data = (await res.json().catch(() => null)) as {
           text?: string;
+          method?: string;
           isLikelyScanned?: boolean;
+          ocrUnavailable?: boolean;
+          wasTruncated?: boolean;
+          notice?: string;
+          code?: string;
           error?: string;
         } | null;
 
         if (!res.ok) {
-          setErrorMessage(
-            data?.error ??
-              (isVi
-                ? "Không thể đọc tệp PDF này. Vui lòng dán nội dung CV trực tiếp."
-                : "Could not parse this PDF file. Please paste your CV text directly."),
-          );
+          if (data?.code === "PDF_PASSWORD_PROTECTED") {
+            setErrorMessage(
+              isVi
+                ? "Tệp PDF này có mật khẩu bảo vệ. Vui lòng gỡ mật khẩu trước khi tải lên."
+                : "This PDF is password-protected. Please remove the password and upload again.",
+            );
+          } else if (data?.code === "LEGACY_DOC_UNSUPPORTED") {
+            setErrorMessage(
+              isVi
+                ? "Định dạng Word .doc cũ chưa được hỗ trợ. Vui lòng lưu lại thành .docx hoặc .pdf."
+                : "Legacy Word .doc format is not supported. Please save as .docx or .pdf.",
+            );
+          } else {
+            setErrorMessage(
+              data?.error ??
+                (isVi
+                  ? "Không thể đọc tệp CV này. Vui lòng dán nội dung CV trực tiếp."
+                  : "Could not parse this CV file. Please paste your CV text directly."),
+            );
+          }
           return;
         }
 
         const extracted = typeof data?.text === "string" ? data.text.trim() : "";
         if (extracted.length > 0 && !data?.isLikelyScanned) {
           setCvText(extracted);
-          setUploadNotice(
-            isVi
+          const isOcr = data?.method?.startsWith("vision-");
+          const baseNotice = isOcr
+            ? isVi
+              ? `Đã nhận diện OCR thành công từ ${file.name}. Vui lòng kiểm tra lại nội dung bên dưới.`
+              : `Successfully OCR-extracted text from ${file.name}. Please review the content below.`
+            : isVi
               ? `Đã trích xuất văn bản từ ${file.name}. Bạn có thể kiểm tra hoặc chỉnh sửa bên dưới.`
-              : `Extracted readable text from ${file.name}. Review or edit your CV content below.`,
-          );
+              : `Extracted readable text from ${file.name}. Review or edit your CV content below.`;
+          const truncationNote = data?.wasTruncated
+            ? isVi
+              ? " (Lưu ý: văn bản dài đã được tự động cắt gọn ở 20.000 ký tự.)"
+              : " (Note: long content was automatically truncated to 20,000 characters.)"
+            : "";
+          setUploadNotice(`${baseNotice}${truncationNote}`);
         } else {
           if (extracted.length > 0) {
             setCvText(extracted);
           }
           setUploadNotice(
             isVi
-              ? `Tệp ${file.name} có thể là PDF dạng ảnh quét (không có lớp văn bản rõ ràng) — vui lòng dán nội dung CV trực tiếp vào ô bên dưới để AI phân tích chính xác.`
-              : `${file.name} appears to be an image/scanned PDF without a readable text layer — please paste your CV text directly below for accurate AI analysis.`,
+              ? `Tệp ${file.name} là ảnh/PDF scan và OCR hiện chưa khả dụng — vui lòng dán nội dung CV trực tiếp vào ô bên dưới để AI phân tích chính xác.`
+              : `${file.name} appears to be a scanned/image CV and OCR is currently unavailable — please paste your CV text directly below for accurate AI analysis.`,
           );
         }
       } else {
-        const text = await file.text();
+        const rawText = await file.text();
+        const wasTruncated = rawText.length > 20_000;
+        const text = wasTruncated ? rawText.slice(0, 20_000) : rawText;
         setCvText(text);
         setUploadNotice(
           isVi
-            ? `Đã đọc tệp ${file.name} (${text.length.toLocaleString()} ký tự).`
-            : `Loaded ${file.name} (${text.length.toLocaleString()} characters).`,
+            ? `Đã đọc tệp ${file.name} (${text.length.toLocaleString()} ký tự).${wasTruncated ? " (Đã tự động cắt gọn ở 20.000 ký tự.)" : ""}`
+            : `Loaded ${file.name} (${text.length.toLocaleString()} characters).${wasTruncated ? " (Truncated to 20,000 characters.)" : ""}`,
         );
       }
     } catch {
@@ -900,6 +832,8 @@ export function CareerGapStudio({
 
     setErrorMessage(null);
     setIsAnalyzing(true);
+    const abortController = new AbortController();
+    analyzeAbortRef.current = abortController;
 
     const payload =
       targetMode === "job" && selectedJob
@@ -933,6 +867,7 @@ export function CareerGapStudio({
         headers: {
           "Content-Type": "application/json",
         },
+        signal: abortController.signal,
         body: JSON.stringify(payload),
       });
 
@@ -984,13 +919,17 @@ export function CareerGapStudio({
           block: "start",
         });
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
       setErrorMessage(
         isVi
           ? "Không thể kết nối máy chủ phân tích AI. Vui lòng thử lại."
           : "Network error while analyzing your career gap. Please try again.",
       );
     } finally {
+      analyzeAbortRef.current = null;
       setIsAnalyzing(false);
     }
   };
@@ -1150,6 +1089,7 @@ export function CareerGapStudio({
       }
 
       setHistory((prev) => prev.filter((item) => item.id !== id));
+      setConfirmDeleteId((cur) => (cur === id ? null : cur));
       if (activeAnalysis?.id === id) {
         setActiveAnalysis(null);
         setCompareAnalysisId("");
@@ -1239,6 +1179,20 @@ export function CareerGapStudio({
     } finally {
       setIsRewritingCv(false);
     }
+  };
+
+  const handleApplyBulletToCv = (text: string, idx: number) => {
+    const clean = text.trim();
+    if (!clean) return;
+    setCvText((prev) => {
+      if (prev.includes(clean)) return prev;
+      const prefix = prev.trim().length > 0 ? `${prev.trimEnd()}\n` : "";
+      return `${prefix}• ${clean}`;
+    });
+    setAppliedBulletIdx(idx);
+    window.setTimeout(() => {
+      setAppliedBulletIdx((cur) => (cur === idx ? null : cur));
+    }, 2000);
   };
 
   const handleCopyBullet = async (text: string, idx: number) => {
@@ -1814,7 +1768,7 @@ export function CareerGapStudio({
                   ref={fileInputRef}
                   id="cv-file-upload"
                   type="file"
-                  accept=".txt,.md,.json,.csv,.pdf"
+                  accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.txt,.md,.json,.csv"
                   onChange={handleFileUpload}
                   className="sr-only"
                 />
@@ -1828,8 +1782,8 @@ export function CareerGapStudio({
                       {uploadedFileName
                         ? uploadedFileName
                         : isVi
-                          ? "Chọn tệp CV từ máy tính (.txt, .md, .json, .csv, .pdf)"
-                          : "Choose CV file (.txt, .md, .json, .csv, .pdf)"}
+                          ? "Chọn tệp CV từ máy tính (.pdf, .docx, ảnh, .txt, .md)"
+                          : "Choose CV file (.pdf, .docx, image, .txt, .md)"}
                     </span>
                   </span>
                   <span className="shrink-0 rounded-lg bg-card px-2.5 py-1 font-bold text-brand-700 shadow-2xs ring-1 ring-line">
@@ -2368,6 +2322,16 @@ export function CareerGapStudio({
                       </div>
                     );
                   })}
+                </div>
+                <div className="mt-3 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => analyzeAbortRef.current?.abort()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11px] font-semibold text-body hover:border-danger hover:text-danger-ink"
+                  >
+                    <X className="h-3 w-3" />
+                    <span>{isVi ? "Hủy" : "Cancel"}</span>
+                  </button>
                 </div>
               </div>
             )}
@@ -3106,6 +3070,8 @@ export function CareerGapStudio({
                                 <li key={actionKey}>
                                   <button
                                     type="button"
+                                    role="checkbox"
+                                    aria-checked={checked}
                                     onClick={() => toggleActionItem(actionKey)}
                                     className="flex w-full items-start gap-2.5 text-left text-xs leading-relaxed text-ink-2 transition-colors hover:text-ink sm:text-sm"
                                   >
@@ -3250,25 +3216,46 @@ export function CareerGapStudio({
                             <span className="rounded-md bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700">
                               {item.skill}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => void handleCopyBullet(item.after, idx)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11px] font-semibold text-body hover:border-brand-600 hover:text-brand-700"
-                            >
-                              {copiedBulletIdx === idx ? (
-                                <>
-                                  <Check className="h-3 w-3 text-emerald-600" />
-                                  <span className="text-emerald-700">
-                                    {isVi ? "Đã chép" : "Copied"}
-                                  </span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-3 w-3" />
-                                  <span>{isVi ? "Sao chép" : "Copy"}</span>
-                                </>
-                              )}
-                            </button>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleApplyBulletToCv(item.after, idx)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11px] font-semibold text-body hover:border-brand-600 hover:text-brand-700"
+                              >
+                                {appliedBulletIdx === idx ? (
+                                  <>
+                                    <Check className="h-3 w-3 text-emerald-600" />
+                                    <span className="text-emerald-700">
+                                      {isVi ? "Đã thêm" : "Added"}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Plus className="h-3 w-3" />
+                                    <span>{isVi ? "Thêm vào CV" : "Apply to CV"}</span>
+                                  </>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyBullet(item.after, idx)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11px] font-semibold text-body hover:border-brand-600 hover:text-brand-700"
+                              >
+                                {copiedBulletIdx === idx ? (
+                                  <>
+                                    <Check className="h-3 w-3 text-emerald-600" />
+                                    <span className="text-emerald-700">
+                                      {isVi ? "Đã chép" : "Copied"}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-3 w-3" />
+                                    <span>{isVi ? "Sao chép" : "Copy"}</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
                           </div>
 
                           <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -3470,23 +3457,50 @@ export function CareerGapStudio({
                           <RotateCcw className="h-4 w-4" />
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteHistoryItem(item.id)}
-                          disabled={isDeleting}
-                          aria-label={
-                            isVi
-                              ? `Xóa phân tích ${item.targetRole}`
-                              : `Delete analysis ${item.targetRole}`
-                          }
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger-soft hover:text-danger-ink disabled:opacity-50"
-                        >
-                          {isDeleting ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Trash2 className="h-4 w-4" />
-                          )}
-                        </button>
+                        {confirmDeleteId === item.id ? (
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteHistoryItem(item.id)}
+                              disabled={isDeleting}
+                              className="inline-flex h-8 items-center rounded-lg bg-danger px-2.5 text-xs font-semibold text-white transition-colors hover:opacity-90 disabled:opacity-50"
+                            >
+                              {isDeleting ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : isVi ? (
+                                "Xóa"
+                              ) : (
+                                "Delete"
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              disabled={isDeleting}
+                              className="inline-flex h-8 items-center rounded-lg border border-line bg-card px-2 text-xs font-medium text-body hover:text-ink disabled:opacity-50"
+                            >
+                              {isVi ? "Hủy" : "Cancel"}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(item.id)}
+                            disabled={isDeleting}
+                            aria-label={
+                              isVi
+                                ? `Xóa phân tích ${item.targetRole}`
+                                : `Delete analysis ${item.targetRole}`
+                            }
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger-soft hover:text-danger-ink disabled:opacity-50"
+                          >
+                            {isDeleting ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-4 w-4" />
+                            )}
+                          </button>
+                        )}
                       </div>
                     );
                   })}

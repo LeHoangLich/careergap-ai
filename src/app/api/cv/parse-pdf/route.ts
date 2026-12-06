@@ -1,22 +1,12 @@
 import { NextResponse } from "next/server";
 import { extractText } from "unpdf";
 import { getAuthenticatedUser } from "@/lib/auth-cookie";
+import { isPdfMagicBytes, isPdfPasswordError } from "@/lib/cv-file-extractor";
 import { consumePdfParseRateLimit, extractClientIp } from "@/lib/rate-limit";
 
 export const maxDuration = 30;
 
 const MAX_PDF_BYTES = 5 * 1024 * 1024; // 5 MB
-
-function isPdfMagicBytes(bytes: Uint8Array): boolean {
-  return (
-    bytes.length >= 5 &&
-    bytes[0] === 0x25 && // %
-    bytes[1] === 0x50 && // P
-    bytes[2] === 0x44 && // D
-    bytes[3] === 0x46 && // F
-    bytes[4] === 0x2d // -
-  );
-}
 
 function normalizeExtractedPages(pages: string[]): string {
   return pages
@@ -104,7 +94,17 @@ export async function POST(request: Request) {
       { text: cleanedText, pages: totalPages, isLikelyScanned },
       { status: 200 },
     );
-  } catch {
+  } catch (err) {
+    if (isPdfPasswordError(err)) {
+      return NextResponse.json(
+        {
+          error:
+            "This PDF is password-protected. Please remove the password and upload again. / Tệp PDF này có mật khẩu bảo vệ. Vui lòng gỡ mật khẩu trước khi tải lên.",
+          code: "PDF_PASSWORD_PROTECTED",
+        },
+        { status: 422 },
+      );
+    }
     return NextResponse.json(
       {
         error:

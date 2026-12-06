@@ -189,30 +189,68 @@ export function ApplyJobModal({
     setUploading(true);
 
     try {
-      const lowerName = file.name.toLowerCase();
-      if (lowerName.endsWith(".pdf") || file.type === "application/pdf") {
+      if (file.size > 5 * 1024 * 1024) {
+        setError(
+          locale === "vi"
+            ? "Tệp vượt quá giới hạn 5 MB."
+            : "File exceeds the 5 MB limit.",
+        );
+        return;
+      }
+
+      const needsServerParse =
+        /\.(pdf|docx|doc|png|jpe?g|webp)$/i.test(file.name) ||
+        [
+          "application/pdf",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "application/msword",
+          "image/png",
+          "image/jpeg",
+          "image/webp",
+        ].includes(file.type);
+
+      if (needsServerParse) {
         const formData = new FormData();
         formData.append("file", file);
-        const response = await fetch("/api/cv/parse-pdf", {
+        const response = await fetch("/api/cv/parse-file", {
           method: "POST",
           body: formData,
         });
         const data = (await response.json().catch(() => null)) as {
           text?: string;
+          ocrUnavailable?: boolean;
+          code?: string;
           error?: string;
         } | null;
 
         if (!response.ok || typeof data?.text !== "string") {
-          setError(data?.error ?? "Failed to parse PDF file.");
+          setError(
+            data?.error ??
+              (locale === "vi"
+                ? "Không thể đọc tệp CV."
+                : "Failed to parse CV file."),
+          );
+          return;
+        }
+        if (data.ocrUnavailable && data.text.trim().length === 0) {
+          setError(
+            locale === "vi"
+              ? "Tệp là ảnh/PDF scan và OCR hiện chưa khả dụng. Vui lòng dán nội dung CV trực tiếp."
+              : "This file is a scanned/image CV and OCR is currently unavailable. Please paste your CV text directly.",
+          );
           return;
         }
         handleCvTextChange(data.text);
       } else {
         const text = await file.text();
-        handleCvTextChange(text);
+        handleCvTextChange(text.slice(0, 20_000));
       }
     } catch {
-      setError("Could not read the selected file.");
+      setError(
+        locale === "vi"
+          ? "Không thể đọc tệp đã chọn."
+          : "Could not read the selected file.",
+      );
     } finally {
       setUploading(false);
     }
@@ -243,7 +281,12 @@ export function ApplyJobModal({
       } | null;
 
       if (!response.ok) {
-        setError(data?.error ?? "Failed to submit application.");
+        setError(
+          data?.error ??
+            (locale === "vi"
+              ? "Không thể gửi đơn ứng tuyển."
+              : "Failed to submit application."),
+        );
         return;
       }
 
@@ -251,7 +294,11 @@ export function ApplyJobModal({
       setSubmittedResult(result);
       onSubmitted?.(result);
     } catch {
-      setError("Network error while submitting application.");
+      setError(
+        locale === "vi"
+          ? "Lỗi kết nối khi gửi đơn ứng tuyển."
+          : "Network error while submitting application.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -308,7 +355,7 @@ export function ApplyJobModal({
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
             <span>{t.applications.signInRequired}</span>
           </div>
-        ) : user.role === "recruiter" ? (
+        ) : user.role !== "candidate" ? (
           <div
             role="alert"
             className="mt-5 flex items-start gap-2.5 rounded-xl border border-danger/25 bg-danger-soft px-4 py-3.5 text-sm text-danger-ink"
@@ -390,7 +437,7 @@ export function ApplyJobModal({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+                  accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.txt,.md"
                   onChange={handleFileChange}
                   className="hidden"
                 />
