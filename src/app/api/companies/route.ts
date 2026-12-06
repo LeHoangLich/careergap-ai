@@ -3,10 +3,10 @@ import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request?: Request) {
-  const url = request ? new URL(request.url) : null;
-  const rawPage = Number.parseInt(url?.searchParams.get("page") ?? "1", 10);
-  const rawLimit = Number.parseInt(url?.searchParams.get("limit") ?? "100", 10);
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const rawPage = Number.parseInt(url.searchParams.get("page") ?? "1", 10);
+  const rawLimit = Number.parseInt(url.searchParams.get("limit") ?? "100", 10);
   const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
   const limit =
     Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 100;

@@ -420,7 +420,7 @@ describe("/api/auth/demo (GET, POST, DELETE)", () => {
 
 describe("GET /api/companies", () => {
   it("returns 200 with non-empty companies array ordered by name ascending", async () => {
-    const res = await companiesGet();
+    const res = await companiesGet(new Request("http://localhost:3000/api/companies"));
     expect(res.status).toBe(200);
 
     const payload = (await res.json()) as {
