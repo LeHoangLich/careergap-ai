@@ -73,7 +73,10 @@ export function ProfileClient({ initialUser, popularSkills }: ProfileClientProps
         error?: string;
       };
       if (!res.ok || !data.user) {
-        setError(data.error ?? "Failed to update profile.");
+        setError(
+          data.error ??
+            (isVi ? "Không thể cập nhật hồ sơ." : "Failed to update profile."),
+        );
         return;
       }
       setSkills(data.user.skills);
@@ -138,10 +141,11 @@ export function ProfileClient({ initialUser, popularSkills }: ProfileClientProps
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-bold text-body">
+          <label htmlFor="profile-name" className="block text-xs font-bold text-body">
             {isVi ? "Họ và tên" : "Full Name"} *
           </label>
           <input
+            id="profile-name"
             required
             minLength={2}
             maxLength={80}
@@ -151,10 +155,11 @@ export function ProfileClient({ initialUser, popularSkills }: ProfileClientProps
           />
         </div>
         <div>
-          <label className="block text-xs font-bold text-body">
+          <label htmlFor="profile-phone" className="block text-xs font-bold text-body">
             {isVi ? "Số điện thoại" : "Phone Number"}
           </label>
           <input
+            id="profile-phone"
             maxLength={20}
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
@@ -165,12 +170,13 @@ export function ProfileClient({ initialUser, popularSkills }: ProfileClientProps
       </div>
 
       <div className="space-y-3">
-        <label className="block text-xs font-bold text-body">
+        <label htmlFor="profile-skill-input" className="block text-xs font-bold text-body">
           {isVi ? "Kỹ năng mặc định của bạn" : "Your Default Skills"} ({skills.length}/50)
         </label>
 
         <div className="flex gap-2">
           <input
+            id="profile-skill-input"
             value={skillInput}
             onChange={(e) => setSkillInput(e.target.value)}
             onKeyDown={(e) => {
@@ -205,7 +211,9 @@ export function ProfileClient({ initialUser, popularSkills }: ProfileClientProps
                 <button
                   type="button"
                   onClick={() => removeSkill(skill)}
-                  aria-label={`Remove ${skill}`}
+                  aria-label={
+                    isVi ? `Xóa kỹ năng ${skill}` : `Remove ${skill}`
+                  }
                   className="text-brand-600 hover:text-danger"
                 >
                   <X className="h-3.5 w-3.5" />

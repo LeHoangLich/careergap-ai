@@ -95,8 +95,12 @@ export async function PATCH(
     });
 
     if (isApprove && verification.company.ownerId) {
-      await tx.user.update({
-        where: { id: verification.company.ownerId },
+      await tx.user.updateMany({
+        where: {
+          id: verification.company.ownerId,
+          deletedAt: null,
+          accountStatus: { not: "suspended" },
+        },
         data: { accountStatus: "active" },
       });
     }

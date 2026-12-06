@@ -813,6 +813,8 @@ async function main() {
     data: { ownerId: recruiterUser.id },
   });
 
+  const seedAdminPassword = process.env.SEED_ADMIN_PASSWORD?.trim() || "AdminPass123!";
+
   await prisma.user.upsert({
     where: { email: "admin@careergapai.vn" },
     update: {
@@ -820,7 +822,6 @@ async function main() {
       role: "admin",
       adminTier: "super_admin",
       accountStatus: "active",
-      passwordHash: hashPassword("AdminPass123!"),
       skills: JSON.stringify([]),
     },
     create: {
@@ -829,7 +830,7 @@ async function main() {
       role: "admin",
       adminTier: "super_admin",
       accountStatus: "active",
-      passwordHash: hashPassword("AdminPass123!"),
+      passwordHash: hashPassword(seedAdminPassword),
       skills: JSON.stringify([]),
     },
   });
@@ -841,7 +842,6 @@ async function main() {
       role: "admin",
       adminTier: "moderator",
       accountStatus: "active",
-      passwordHash: hashPassword("AdminPass123!"),
       skills: JSON.stringify([]),
     },
     create: {
@@ -850,7 +850,7 @@ async function main() {
       role: "admin",
       adminTier: "moderator",
       accountStatus: "active",
-      passwordHash: hashPassword("AdminPass123!"),
+      passwordHash: hashPassword(seedAdminPassword),
       skills: JSON.stringify([]),
     },
   });

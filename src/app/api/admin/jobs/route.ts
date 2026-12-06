@@ -19,25 +19,36 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const status = searchParams.get("status")?.trim();
+  const rawPage = Number.parseInt(searchParams.get("page") ?? "1", 10);
+  const rawLimit = Number.parseInt(searchParams.get("limit") ?? "50", 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
+  const skip = (page - 1) * limit;
+
   const where =
     status && ALLOWED_STATUSES.has(status)
       ? { moderationStatus: status }
       : undefined;
 
-  const jobs = await prisma.job.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    include: {
-      company: {
-        select: {
-          id: true,
-          name: true,
-          verificationStatus: true,
+  const [jobs, total] = await Promise.all([
+    prisma.job.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+      include: {
+        company: {
+          select: {
+            id: true,
+            name: true,
+            verificationStatus: true,
+          },
         },
       },
-    },
-  });
+    }),
+    prisma.job.count({ where }),
+  ]);
 
   return NextResponse.json(
     {
@@ -46,6 +57,12 @@ export async function GET(request: Request) {
         skills: parseJsonArray(job.skills),
         flaggedKeywords: parseJsonArray(job.flaggedKeywords),
       })),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
     },
     { status: 200 },
   );

@@ -4,7 +4,7 @@ import { z } from "zod";
 import {
   buildSessionCookieOptions,
   createSessionToken,
-  hashPassword,
+  hashPasswordAsync,
 } from "@/lib/auth";
 import { mergeAnonHistoryToUser } from "@/lib/auth-cookie";
 import { prisma } from "@/lib/db";
@@ -127,7 +127,7 @@ export async function POST(request: Request) {
     data: {
       email,
       name: parsed.data.name,
-      passwordHash: hashPassword(parsed.data.password),
+      passwordHash: await hashPasswordAsync(parsed.data.password),
       role,
       companyId: null,
       phone,

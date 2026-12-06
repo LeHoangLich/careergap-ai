@@ -7,12 +7,14 @@ import {
 import {
   extractSkillsFromText,
   hasPositiveSkillInText,
+  isQuoteGroundedInCv,
   type GapAiProvider,
 } from "@/lib/gap-analyzer";
 import type { Locale } from "@/lib/i18n";
 import {
   generateStructuredObject,
   PROMPT_INJECTION_GUARD,
+  redactPiiForLlm,
   wrapUntrustedContent,
 } from "@/lib/llm-client";
 import {
@@ -235,9 +237,9 @@ function buildRecruiterScreeningPrompts(input: {
     input.jobDescription
       ? `Job Description:\n${wrapUntrustedContent("untrusted_jd", input.jobDescription, 15000)}`
       : "",
-    `Structured Parsed CV Profile:\n${formatParsedCvForPrompt(input.parsedCv)}`,
+    `Structured Parsed CV Profile:\n${redactPiiForLlm(formatParsedCvForPrompt(input.parsedCv))}`,
     input.cvText.trim()
-      ? `Candidate CV Text:\n${wrapUntrustedContent("untrusted_cv", input.cvText, 20000)}`
+      ? `Candidate CV Text:\n${wrapUntrustedContent("untrusted_cv", redactPiiForLlm(input.cvText), 20000)}`
       : "Candidate CV Text:\n(none provided)",
   ]
     .filter(Boolean)
@@ -286,8 +288,17 @@ function screenCandidateMock(input: {
       };
     }
 
+    const skillRegex = buildSkillRegex(reqSkill);
+    const hasLocalProductionContext = input.cvText
+      .split(/(?:\.(?=\s|$)|[!?;\n\r•]+)/)
+      .some(
+        (clause) =>
+          skillRegex.test(clause) &&
+          (STRONG_QUALIFIER_REGEX.test(clause) ||
+            PRODUCTION_CONTEXT_REGEX.test(clause)),
+      );
     const candidateLevel =
-      requiredLevel <= 3 || PRODUCTION_CONTEXT_REGEX.test(input.cvText)
+      requiredLevel <= 3 || hasLocalProductionContext
         ? requiredLevel
         : 3;
 
@@ -392,9 +403,21 @@ export async function screenCandidateForJob(input: {
           level,
         );
 
+        const hasRubricCriterion = rubric.criteria.some(
+          (c) => c.skill.trim().toLowerCase() === reqSkill.trim().toLowerCase(),
+        );
+        const requiredLevel = hasRubricCriterion
+          ? fallbackRequiredLevel
+          : (llmItem?.requiredLevel ?? fallbackRequiredLevel);
+        const quoteGrounded = Boolean(
+          llmItem?.evidenceQuote &&
+            isQuoteGroundedInCv(llmItem.evidenceQuote, input.cvText),
+        );
+
         if (
           !llmItem ||
-          !hasSkillEvidence(reqSkill, input.cvText, parsedCv.skills)
+          (!hasSkillEvidence(reqSkill, input.cvText, parsedCv.skills) &&
+            !quoteGrounded)
         ) {
           if (llmItem && llmItem.candidateLevel > 0) {
             overriddenCount += 1;
@@ -402,18 +425,17 @@ export async function screenCandidateForJob(input: {
           return {
             skill: reqSkill,
             category: llmItem?.category ?? "must_have",
-            requiredLevel: llmItem?.requiredLevel ?? fallbackRequiredLevel,
+            requiredLevel,
             candidateLevel: 0,
             evidenceQuote: null,
-            estimatedGapHours:
-              (llmItem?.requiredLevel ?? fallbackRequiredLevel) * 6,
+            estimatedGapHours: requiredLevel * 6,
           };
         }
 
         return {
           skill: reqSkill,
           category: llmItem.category,
-          requiredLevel: llmItem.requiredLevel,
+          requiredLevel,
           candidateLevel: llmItem.candidateLevel,
           evidenceQuote: llmItem.evidenceQuote,
           estimatedGapHours: llmItem.estimatedGapHours,

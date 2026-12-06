@@ -4,6 +4,7 @@ import type { Locale } from "@/lib/i18n";
 import {
   generateStructuredObject,
   PROMPT_INJECTION_GUARD,
+  redactPiiForLlm,
   wrapUntrustedContent,
 } from "@/lib/llm-client";
 
@@ -163,7 +164,7 @@ export async function rewriteCvBullets(input: {
     `Weak skills to strengthen: ${JSON.stringify(weakSkills)}`,
     `Missing skills to address via portfolio project templates: ${JSON.stringify(missingSkills)}`,
     `Matched skills to elevate impact: ${JSON.stringify(matchedSkills)}`,
-    `Candidate CV:\n${wrapUntrustedContent("untrusted_cv", input.cvText, 20000)}`,
+    `Candidate CV:\n${wrapUntrustedContent("untrusted_cv", redactPiiForLlm(input.cvText), 20000)}`,
   ].join("\n\n");
 
   const llm = await generateStructuredObject({

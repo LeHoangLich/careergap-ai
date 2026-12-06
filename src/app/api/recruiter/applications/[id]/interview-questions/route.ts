@@ -14,7 +14,7 @@ import {
   type RecruiterScreeningResult,
 } from "@/lib/recruiter-screener";
 
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const requestSchema = z.object({
   force: z.boolean().optional().default(false),

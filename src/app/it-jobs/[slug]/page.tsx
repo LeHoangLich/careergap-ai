@@ -69,7 +69,11 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
   }
 
   const companyOpenJobsCount = await prisma.job.count({
-    where: { companyId: job.companyId },
+    where: {
+      companyId: job.companyId,
+      isActive: true,
+      moderationStatus: "approved",
+    },
   });
 
   const skills = parseJsonArray(job.skills);
@@ -78,9 +82,8 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
   const companySkills = parseJsonArray(job.company.skills);
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-16">
-      {/* Dark Slate + Indigo Header */}
-      <section className="border-b border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-brand-950 py-10 text-white">
+    <div className="min-h-screen bg-surface pb-16">
+      <section className="border-b border-brand-700 bg-gradient-to-br from-brand-800 via-brand-900 to-brand-950 py-10 text-white">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-400">
             <Link
@@ -176,7 +179,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
               <ReportJobButton slug={job.slug} isVi={isVi} />
               <Link
                 href={`/career-gap?job=${encodeURIComponent(job.slug)}`}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg transition-colors hover:bg-emerald-400"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent-500 px-5 py-3 text-sm font-bold text-white shadow-lg transition-colors hover:bg-accent-600"
               >
                 <Sparkles className="h-4 w-4" />
                 <span>
@@ -340,7 +343,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
                     </span>
                     {job.company.isTopEmployer && (
                       <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                        Top Employer
+                        {isVi ? "Nhà tuyển dụng Hàng đầu" : "Top Employer"}
                       </span>
                     )}
                   </div>

@@ -54,8 +54,18 @@ export function Navbar() {
     }
 
     void loadDemoUser();
+    const handleAuthChanged = (event: Event) => {
+      const custom = event as CustomEvent<DemoUser | null | undefined>;
+      if (custom.detail && typeof custom.detail === "object" && "id" in custom.detail) {
+        setUser((prev) => ({ ...(prev ?? ({} as DemoUser)), ...custom.detail }));
+      } else {
+        void loadDemoUser();
+      }
+    };
+    window.addEventListener("cg-auth-changed", handleAuthChanged);
     return () => {
       active = false;
+      window.removeEventListener("cg-auth-changed", handleAuthChanged);
     };
   }, []);
 
@@ -298,8 +308,12 @@ export function Navbar() {
           <div className="mt-4 border-t border-brand-700 pt-4">
             {user ? (
               <div className="flex items-center justify-between rounded-xl border border-brand-700 bg-brand-900/70 p-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-700 text-xs font-bold text-white ring-1 ring-accent-400/60">
+                <Link
+                  href="/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-w-0 items-center gap-2.5 transition-opacity hover:opacity-90"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-700 text-xs font-bold text-white ring-1 ring-accent-400/60">
                     {getUserInitials(user.name)}
                   </span>
                   <div className="min-w-0">
@@ -310,7 +324,7 @@ export function Navbar() {
                       {user.email}
                     </p>
                   </div>
-                </div>
+                </Link>
                 <button
                   type="button"
                   onClick={handleSignOut}

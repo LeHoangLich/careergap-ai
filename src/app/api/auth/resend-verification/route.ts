@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import { requireAuthenticatedUser } from "@/lib/auth-cookie";
 import { prisma } from "@/lib/db";
 import { sendNotificationEmail } from "@/lib/mailer";
+import {
+  consumeResendVerificationRateLimit,
+  extractClientIp,
+} from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +23,23 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Account does not require email verification." },
       { status: 400 },
+    );
+  }
+
+  const rate = await consumeResendVerificationRateLimit({
+    userId: auth.user.id,
+    ip: extractClientIp(request),
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        error: "Daily verification email limit reached. Please try again later.",
+        retryAfterSeconds: rate.retryAfterSeconds,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      },
     );
   }
 

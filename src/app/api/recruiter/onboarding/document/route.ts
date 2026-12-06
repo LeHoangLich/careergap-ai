@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { requireRecruiter } from "@/lib/auth-cookie";
 import { prisma } from "@/lib/db";
+import {
+  consumeDocumentUploadRateLimit,
+  extractClientIp,
+} from "@/lib/rate-limit";
 
 const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -89,6 +93,23 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "A verification document is already pending review." },
       { status: 409 },
+    );
+  }
+
+  const rate = await consumeDocumentUploadRateLimit({
+    userId: auth.user.id,
+    ip: extractClientIp(request),
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        error: "Daily verification document upload limit reached. Please try again later.",
+        retryAfterSeconds: rate.retryAfterSeconds,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      },
     );
   }
 

@@ -4,6 +4,10 @@ import { z } from "zod";
 import { requireRecruiter } from "@/lib/auth-cookie";
 import { parseJsonArray, prisma } from "@/lib/db";
 import { assessJobModerationRisk } from "@/lib/job-moderation";
+import {
+  consumeRecruiterJobWriteRateLimit,
+  extractClientIp,
+} from "@/lib/rate-limit";
 import { formatCitySlug, formatSeoQuery } from "@/lib/seo-query";
 
 export const dynamic = "force-dynamic";
@@ -146,6 +150,23 @@ export async function POST(request: Request) {
   }
 
   const data = parsed.data;
+  const rate = await consumeRecruiterJobWriteRateLimit({
+    userId: auth.user.id,
+    ip: extractClientIp(request),
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        error: `Daily job creation limit (${rate.limit}) reached. Please try again later.`,
+        retryAfterSeconds: rate.retryAfterSeconds,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      },
+    );
+  }
+
   const skillSlugs = Array.from(
     new Set(data.skills.map(formatSeoQuery).filter(Boolean)),
   );
@@ -156,7 +177,13 @@ export async function POST(request: Request) {
   });
   const isVerified = company?.verificationStatus === "verified";
   const moderation = await assessJobModerationRisk(
-    `${data.title}\n${data.summary}\n${data.description}`,
+    [
+      data.title,
+      data.summary,
+      data.description,
+      ...data.requirements,
+      ...data.benefits,
+    ].join("\n"),
   );
   const flagged = moderation.flaggedKeywords;
 

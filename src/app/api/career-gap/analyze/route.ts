@@ -292,6 +292,13 @@ export async function POST(request: Request) {
     : ((await readAnonSessionId(request)) ?? randomUUID());
 
   try {
+    const parsedCvKey = parsedCv
+      ? JSON.stringify({
+          y: parsedCv.totalYearsExperience,
+          s: [...parsedCv.skills].map((s) => s.trim().toLowerCase()).sort(),
+        })
+      : null;
+
     const activeProvider = resolveActiveAiProvider();
     const inputHash = computeAnalysisInputHash({
       cvText,
@@ -303,6 +310,8 @@ export async function POST(request: Request) {
       requiredSkills,
       mustHaveSkills,
       niceToHaveSkills,
+      minYearsExperience,
+      parsedCvKey,
       roadmapContext: normalizedRoadmapContext,
       locale,
       provider: activeProvider,

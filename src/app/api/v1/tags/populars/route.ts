@@ -12,10 +12,15 @@ export interface PopularTagItem {
 export async function GET() {
   const [skills, companies] = await Promise.all([
     prisma.skillTag.findMany({
+      select: { name: true, slug: true },
       orderBy: { popularity: "desc" },
+      take: 50,
     }),
     prisma.company.findMany({
+      where: { verificationStatus: "verified" },
+      select: { name: true, slug: true },
       orderBy: { isTopEmployer: "desc" },
+      take: 50,
     }),
   ]);
 

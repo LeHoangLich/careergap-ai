@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   generateStructuredObject,
   PROMPT_INJECTION_GUARD,
+  redactPiiForLlm,
   wrapUntrustedContent,
 } from "@/lib/llm-client";
 import {
@@ -1015,14 +1016,49 @@ function extractEvidenceClause(
     : "Listed in selected skills";
 }
 
-function hasStrongOrProductionContext(cvText: string): boolean {
+function normalizeEvidenceText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[•·▪◦]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Verifies that an LLM-quoted CV snippet is actually present in the CV
+ * (whitespace/bullet-normalized) and not part of a negated statement.
+ */
+export function isQuoteGroundedInCv(quote: string, cvText: string): boolean {
+  if (!quote || !cvText) return false;
+  if (NEGATION_PREFIX_REGEX.test(quote)) return false;
+  const normalizedQuote = normalizeEvidenceText(quote);
+  if (normalizedQuote.length < 4) return false;
+  return normalizeEvidenceText(cvText).includes(normalizedQuote);
+}
+
+function hasStrongOrProductionContextForSkill(
+  skill: string,
+  cvText: string,
+): boolean {
   if (!cvText || !cvText.trim()) {
     return false;
   }
 
-  return (
-    STRONG_QUALIFIER_REGEX.test(cvText) || PRODUCTION_CONTEXT_REGEX.test(cvText)
-  );
+  const skillPattern = buildSkillRegex(skill);
+  const clauses = cvText.split(/(?:\.(?=\s|$)|[!?;\n\r•]+)/);
+  for (const clause of clauses) {
+    if (!skillPattern.test(clause)) {
+      continue;
+    }
+    if (
+      STRONG_QUALIFIER_REGEX.test(clause) ||
+      PRODUCTION_CONTEXT_REGEX.test(clause)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 interface RequiredSkillEntry {
@@ -1142,10 +1178,13 @@ export function analyzeGapMock(
         };
       }
 
+      const inCv = hasPositiveSkillInText(reqSkill, cvText);
+      const isStrong = inCv
+        ? hasStrongOrProductionContextForSkill(reqSkill, cvText)
+        : STRONG_QUALIFIER_REGEX.test(cvText) ||
+          PRODUCTION_CONTEXT_REGEX.test(cvText);
       const candidateLevel =
-        requiredLevel <= 3 || hasStrongOrProductionContext(cvText)
-          ? requiredLevel
-          : 3;
+        requiredLevel <= 3 || isStrong ? requiredLevel : 3;
 
       return {
         skill: reqSkill,
@@ -1285,10 +1324,10 @@ function buildLlmPrompts(
     `Explicit Candidate Skills: ${JSON.stringify(input.currentSkills ?? [])}`,
     `Dictionary-Extracted CV Skills: ${JSON.stringify(extractedCvSkills)}`,
     input.parsedCv
-      ? `Structured Parsed CV Profile:\n${formatParsedCvForPrompt(input.parsedCv)}`
+      ? `Structured Parsed CV Profile:\n${redactPiiForLlm(formatParsedCvForPrompt(input.parsedCv))}`
       : "",
     input.cvText?.trim()
-      ? `Candidate CV Text:\n${wrapUntrustedContent("untrusted_cv", input.cvText, 20000)}`
+      ? `Candidate CV Text:\n${wrapUntrustedContent("untrusted_cv", redactPiiForLlm(input.cvText), 20000)}`
       : "Candidate CV Text:\n(none provided)",
   ]
     .filter(Boolean)
@@ -1348,8 +1387,14 @@ function mapLlmResult(
         };
       }
 
-      const requiredLevel =
-        Number.isFinite(llmItem.requiredLevel) && llmItem.requiredLevel >= 1
+      const hasRubricCriterion = Boolean(
+        input.rubric?.criteria.some(
+          (c) => c.skill.trim().toLowerCase() === lower,
+        ),
+      );
+      const requiredLevel = hasRubricCriterion
+        ? fallbackRequiredLevel
+        : Number.isFinite(llmItem.requiredLevel) && llmItem.requiredLevel >= 1
           ? Math.min(5, Math.max(1, Math.round(llmItem.requiredLevel)))
           : fallbackRequiredLevel;
 
@@ -1363,8 +1408,7 @@ function mapLlmResult(
       const quoteInCv =
         trimmedQuote.length > 0 &&
         cvText.length > 0 &&
-        cvText.includes(trimmedQuote) &&
-        !NEGATION_PREFIX_REGEX.test(trimmedQuote);
+        isQuoteGroundedInCv(trimmedQuote, cvText);
 
       const hasEvidence = inExplicitSkills || regexInCv || quoteInCv;
 

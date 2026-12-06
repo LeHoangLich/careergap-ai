@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   buildSessionCookieOptions,
   createSessionToken,
-  verifyPassword,
+  verifyPasswordAsync,
 } from "@/lib/auth";
 import { mergeAnonHistoryToUser } from "@/lib/auth-cookie";
 import { parseJsonArray, prisma } from "@/lib/db";
@@ -42,8 +42,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
 
+  const email = parsed.data.email.toLowerCase();
   const rate = await consumeAuthRateLimit({
     ip: extractClientIp(request),
+    email,
   });
   if (!rate.allowed) {
     return NextResponse.json(
@@ -58,7 +60,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const email = parsed.data.email.toLowerCase();
   const user = await prisma.user.findUnique({
     where: { email },
     select: {
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
     },
   });
 
-  if (!user || !verifyPassword(parsed.data.password, user.passwordHash)) {
+  if (!user || !(await verifyPasswordAsync(parsed.data.password, user.passwordHash))) {
     return NextResponse.json(
       { error: "Invalid email or password." },
       { status: 401 },
@@ -103,9 +104,9 @@ export async function POST(request: Request) {
     user.role === "admin" || user.role === "recruiter" ? user.role : "candidate";
   const normalizedAdminTier =
     normalizedRole === "admin"
-      ? user.adminTier === "moderator"
-        ? "moderator"
-        : "super_admin"
+      ? user.adminTier === "super_admin"
+        ? "super_admin"
+        : "moderator"
       : null;
 
   const token = createSessionToken({ userId: user.id, email: user.email });

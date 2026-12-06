@@ -39,6 +39,9 @@ const EXPERIENCE_SECTION_RE =
 const PROJECTS_SECTION_RE =
   /^(?:[#*\-•\d.)\s]*)(?:key\s+projects|personal\s+projects|notable\s+projects|projects|dự\s+án(?:\s+tiêu\s+biểu|\s+cá\s+nhân|\s+nổi\s+bật)?)(?:\s*[:：\-].*|\s*)$/i;
 
+const EDUCATION_SECTION_RE =
+  /^(?:[#*\-•\d.)\s]*)(?:education|academic(?:\s+background)?|học\s+vấn|đào\s+tạo)(?:\s*[:：\-].*|\s*)$/i;
+
 const OTHER_SECTION_RE =
   /^(?:[#*\-•\d.)\s]*)(?:summary|profile|about(?:\s+me)?|education|skills|technical\s+skills|certifications?|awards?|languages?|interests?|references?|tóm\s+tắt|giới\s+thiệu|học\s+vấn|kỹ\s+năng|chứng\s+chỉ|giải\s+thưởng|ngoại\s+ngữ)(?:\s*[:：\-].*|\s*)$/i;
 
@@ -118,41 +121,88 @@ function computeTotalYearsExperience(cvText: string): number {
   const currentYear = now.getUTCFullYear();
   const currentMonth = now.getUTCMonth() + 1;
 
-  let totalMonths = 0;
-  let foundDateRange = false;
+  const experienceIntervals: Array<[number, number]> = [];
+  const generalIntervals: Array<[number, number]> = [];
+  let section: "none" | "experience" | "education" | "other" = "none";
 
-  for (const match of cvText.matchAll(DATE_RANGE_RE)) {
-    const startMonthRaw = match[1];
-    const startYear = Number.parseInt(match[2], 10);
-    const ongoingKeyword = match[3];
-    const endMonthRaw = match[4];
-    const endYearRaw = match[5];
+  for (const rawLine of cvText.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
 
-    const startMonth = startMonthRaw ? Number.parseInt(startMonthRaw, 10) : 1;
-    if (startMonth < 1 || startMonth > 12) continue;
+    if (trimmed.length <= 100) {
+      if (EXPERIENCE_SECTION_RE.test(trimmed)) {
+        section = "experience";
+        continue;
+      }
+      if (EDUCATION_SECTION_RE.test(trimmed)) {
+        section = "education";
+        continue;
+      }
+      if (PROJECTS_SECTION_RE.test(trimmed) || OTHER_SECTION_RE.test(trimmed)) {
+        section = "other";
+        continue;
+      }
+    }
 
-    let endYear: number;
-    let endMonth: number;
-
-    if (ongoingKeyword) {
-      endYear = currentYear;
-      endMonth = currentMonth;
-    } else if (endYearRaw) {
-      endYear = Number.parseInt(endYearRaw, 10);
-      endMonth = endMonthRaw ? Number.parseInt(endMonthRaw, 10) : 1;
-      if (endMonth < 1 || endMonth > 12) continue;
-    } else {
+    if (section === "education") {
       continue;
     }
 
-    foundDateRange = true;
-    const months = (endYear - startYear) * 12 + (endMonth - startMonth);
-    if (months > 0) {
-      totalMonths += months;
+    for (const match of trimmed.matchAll(DATE_RANGE_RE)) {
+      const startMonthRaw = match[1];
+      const startYear = Number.parseInt(match[2], 10);
+      const ongoingKeyword = match[3];
+      const endMonthRaw = match[4];
+      const endYearRaw = match[5];
+
+      const startMonth = startMonthRaw ? Number.parseInt(startMonthRaw, 10) : 1;
+      if (startMonth < 1 || startMonth > 12) continue;
+
+      let endYear: number;
+      let endMonth: number;
+
+      if (ongoingKeyword) {
+        endYear = currentYear;
+        endMonth = currentMonth;
+      } else if (endYearRaw) {
+        endYear = Number.parseInt(endYearRaw, 10);
+        endMonth = endMonthRaw ? Number.parseInt(endMonthRaw, 10) : 1;
+        if (endMonth < 1 || endMonth > 12) continue;
+      } else {
+        continue;
+      }
+
+      const startIdx = startYear * 12 + startMonth;
+      const endIdx = endYear * 12 + endMonth;
+      if (endIdx > startIdx) {
+        if (section === "experience") {
+          experienceIntervals.push([startIdx, endIdx]);
+        } else {
+          generalIntervals.push([startIdx, endIdx]);
+        }
+      }
     }
   }
 
-  if (foundDateRange) {
+  const intervals =
+    experienceIntervals.length > 0 ? experienceIntervals : generalIntervals;
+
+  if (intervals.length > 0) {
+    intervals.sort((a, b) => a[0] - b[0]);
+    const merged: Array<[number, number]> = [intervals[0]];
+    for (let i = 1; i < intervals.length; i += 1) {
+      const [start, end] = intervals[i];
+      const last = merged[merged.length - 1];
+      if (start <= last[1]) {
+        last[1] = Math.max(last[1], end);
+      } else {
+        merged.push([start, end]);
+      }
+    }
+    const totalMonths = merged.reduce(
+      (sum, [start, end]) => sum + (end - start),
+      0,
+    );
     return clampYears(totalMonths / 12);
   }
 

@@ -463,7 +463,10 @@ export function AdminVerificationsClient({
       </div>
 
       {error && (
-        <div className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
+        <div
+          role="alert"
+          className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm font-medium text-danger"
+        >
           {error}
         </div>
       )}
@@ -513,7 +516,7 @@ export function AdminVerificationsClient({
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 border-b border-line pb-3">
+      <div role="tablist" className="flex flex-wrap gap-2 border-b border-line pb-3">
         {(
           [
             {
@@ -537,6 +540,8 @@ export function AdminVerificationsClient({
           <button
             key={tab.id}
             type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
               activeTab === tab.id

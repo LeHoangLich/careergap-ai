@@ -99,9 +99,9 @@ export async function getAuthenticatedUser(
     user.role === "recruiter" || user.role === "admin" ? user.role : "candidate";
   const normalizedAdminTier =
     normalizedRole === "admin"
-      ? user.adminTier === "moderator"
-        ? "moderator"
-        : "super_admin"
+      ? user.adminTier === "super_admin"
+        ? "super_admin"
+        : "moderator"
       : null;
   const normalizedStatus =
     user.accountStatus === "registered" ||

@@ -12,21 +12,28 @@ export function parsePositiveIntEnv(name: string, fallback: number): number {
 }
 
 export function extractClientIp(request: Request): string {
-  const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
-  if (vercelIp) {
-    return vercelIp;
+  if (process.env.VERCEL === "1") {
+    const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+    if (vercelIp) {
+      return vercelIp;
+    }
   }
 
-  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
-  if (cfIp) {
-    return cfIp;
+  if (process.env.TRUST_CLOUDFLARE_HEADERS === "true") {
+    const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+    if (cfIp) {
+      return cfIp;
+    }
   }
 
   const forwardedFor = request.headers.get("x-forwarded-for");
   if (forwardedFor) {
-    const firstIp = forwardedFor.split(",")[0]?.trim();
-    if (firstIp) {
-      return firstIp;
+    const parts = forwardedFor
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (parts.length > 0) {
+      return process.env.RENDER === "true" ? parts[parts.length - 1] : parts[0];
     }
   }
 
@@ -58,6 +65,8 @@ export function computeAnalysisInputHash(params: {
   requiredSkills: string[];
   mustHaveSkills?: string[];
   niceToHaveSkills?: string[];
+  minYearsExperience?: number | null;
+  parsedCvKey?: string | null;
   roadmapContext?: RoadmapContext | null;
   locale: string;
   provider: string;
@@ -72,6 +81,10 @@ export function computeAnalysisInputHash(params: {
     requiredSkills: normalizeSkillList(params.requiredSkills),
     mustHaveSkills: normalizeSkillList(params.mustHaveSkills ?? []),
     niceToHaveSkills: normalizeSkillList(params.niceToHaveSkills ?? []),
+    ...(params.minYearsExperience !== undefined && params.minYearsExperience !== null
+      ? { minYearsExperience: params.minYearsExperience }
+      : {}),
+    ...(params.parsedCvKey ? { parsedCvKey: params.parsedCvKey } : {}),
     roadmapContext: params.roadmapContext
       ? {
           hoursPerWeek: params.roadmapContext.hoursPerWeek,
@@ -251,9 +264,35 @@ async function consumeRateLimitWithContext(
   context: ReturnType<typeof getRateLimitContext>,
 ): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
   if (typeof prisma.$transaction === "function") {
-    return prisma.$transaction((tx) => runConsumeRateLimit(tx, context));
+    const maxAttempts = 3;
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      try {
+        return await prisma.$transaction(
+          (tx) => runConsumeRateLimit(tx, context),
+          { isolationLevel: "Serializable" },
+        );
+      } catch (err) {
+        const code = (err as { code?: string })?.code;
+        if (code === "P2034" && attempt < maxAttempts - 1) {
+          continue;
+        }
+        throw err;
+      }
+    }
   }
   return runConsumeRateLimit(prisma, context);
+}
+
+export async function cleanupExpiredRateLimits(
+  retentionDays = 7,
+  now: Date = new Date(),
+): Promise<number> {
+  const cutoffMs = now.getTime() - Math.max(1, retentionDays) * 24 * 60 * 60 * 1000;
+  const cutoffKey = new Date(cutoffMs).toISOString().slice(0, 10);
+  const deleted = await prisma.apiRateLimit.deleteMany({
+    where: { windowKey: { lt: cutoffKey } },
+  });
+  return deleted.count;
 }
 
 export async function consumeAnalyzeRateLimit(params: {
@@ -352,18 +391,27 @@ export async function consumeCvRewriteRateLimit(params: {
 export async function consumeAuthRateLimit(params: {
   userId?: string | null;
   ip: string;
+  email?: string | null;
   now?: Date;
 }): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
-  return consumeRateLimitWithContext(
-    getRateLimitContext(params, {
-      prefix: "auth:",
-      anonEnvName: "RATE_LIMIT_AUTH_DAILY",
-      anonDefault: 60,
-      userEnvName: "RATE_LIMIT_AUTH_DAILY",
-      userDefault: 60,
-      minIpCeiling: 60,
-    }),
-  );
+  const context = getRateLimitContext(params, {
+    prefix: "auth:",
+    anonEnvName: "RATE_LIMIT_AUTH_DAILY",
+    anonDefault: 60,
+    userEnvName: "RATE_LIMIT_AUTH_DAILY",
+    userDefault: 60,
+    minIpCeiling: 60,
+  });
+
+  const normalizedEmail = params.email?.trim().toLowerCase();
+  if (normalizedEmail) {
+    context.checks.push({
+      key: `auth:email:${hashIp(normalizedEmail)}`,
+      limit: parsePositiveIntEnv("RATE_LIMIT_AUTH_EMAIL_DAILY", 30),
+    });
+  }
+
+  return consumeRateLimitWithContext(context);
 }
 
 export async function consumePdfParseRateLimit(params: {
@@ -413,6 +461,57 @@ export async function consumeJobReportRateLimit(params: {
       userEnvName: "RATE_LIMIT_REPORT_DAILY",
       userDefault: 20,
       minIpCeiling: 40,
+    }),
+  );
+}
+
+export async function consumeResendVerificationRateLimit(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  return consumeRateLimitWithContext(
+    getRateLimitContext(params, {
+      prefix: "resend-verify:",
+      anonEnvName: "RATE_LIMIT_RESEND_VERIFY_DAILY",
+      anonDefault: 5,
+      userEnvName: "RATE_LIMIT_RESEND_VERIFY_DAILY",
+      userDefault: 5,
+      minIpCeiling: 20,
+    }),
+  );
+}
+
+export async function consumeDocumentUploadRateLimit(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  return consumeRateLimitWithContext(
+    getRateLimitContext(params, {
+      prefix: "doc-upload:",
+      anonEnvName: "RATE_LIMIT_DOC_UPLOAD_DAILY",
+      anonDefault: 10,
+      userEnvName: "RATE_LIMIT_DOC_UPLOAD_DAILY",
+      userDefault: 10,
+      minIpCeiling: 30,
+    }),
+  );
+}
+
+export async function consumeRecruiterJobWriteRateLimit(params: {
+  userId?: string | null;
+  ip: string;
+  now?: Date;
+}): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
+  return consumeRateLimitWithContext(
+    getRateLimitContext(params, {
+      prefix: "recruiter-job:",
+      anonEnvName: "RATE_LIMIT_RECRUITER_JOB_DAILY",
+      anonDefault: 30,
+      userEnvName: "RATE_LIMIT_RECRUITER_JOB_DAILY",
+      userDefault: 30,
+      minIpCeiling: 60,
     }),
   );
 }

@@ -38,6 +38,9 @@ export async function PATCH(
       company: {
         select: { id: true, ownerId: true },
       },
+      requester: {
+        select: { id: true, accountStatus: true, deletedAt: true },
+      },
     },
   });
 
@@ -55,36 +58,94 @@ export async function PATCH(
     );
   }
 
+  if (existing.status !== "pending") {
+    return NextResponse.json(
+      { error: "Join request has already been reviewed." },
+      { status: 409 },
+    );
+  }
+
   const { decision } = parsed.data;
+
+  if (
+    decision === "approve" &&
+    (existing.requester.deletedAt || existing.requester.accountStatus === "suspended")
+  ) {
+    return NextResponse.json(
+      { error: "Cannot approve join request for a suspended or deactivated account." },
+      { status: 409 },
+    );
+  }
 
   const joinRequest =
     decision === "approve"
       ? await prisma.$transaction(async (tx) => {
-          const updated = await tx.companyJoinRequest.update({
-            where: { id: existing.id },
+          const updatedCount = await tx.companyJoinRequest.updateMany({
+            where: { id: existing.id, status: "pending" },
             data: {
               status: "approved",
               reviewedById: auth.user.id,
             },
           });
 
-          await tx.user.update({
-            where: { id: existing.requesterId },
+          if (updatedCount.count === 0) {
+            return null;
+          }
+
+          const userUpdate = await tx.user.updateMany({
+            where: {
+              id: existing.requesterId,
+              deletedAt: null,
+              accountStatus: { not: "suspended" },
+            },
             data: {
               companyId: existing.company.id,
               accountStatus: "active",
             },
           });
 
-          return updated;
+          if (userUpdate.count === 0) {
+            throw new Error("REQUESTER_UNAVAILABLE");
+          }
+
+          return tx.companyJoinRequest.findUnique({
+            where: { id: existing.id },
+          });
+        }).catch((err: unknown) => {
+          if (err instanceof Error && err.message === "REQUESTER_UNAVAILABLE") {
+            return "REQUESTER_UNAVAILABLE" as const;
+          }
+          throw err;
         })
-      : await prisma.companyJoinRequest.update({
-          where: { id: existing.id },
-          data: {
-            status: "rejected",
-            reviewedById: auth.user.id,
-          },
+      : await prisma.$transaction(async (tx) => {
+          const updatedCount = await tx.companyJoinRequest.updateMany({
+            where: { id: existing.id, status: "pending" },
+            data: {
+              status: "rejected",
+              reviewedById: auth.user.id,
+            },
+          });
+          if (updatedCount.count === 0) {
+            return null;
+          }
+          return tx.companyJoinRequest.findUnique({
+            where: { id: existing.id },
+          });
         });
+
+  if (joinRequest === "REQUESTER_UNAVAILABLE") {
+    return NextResponse.json(
+      { error: "Cannot approve join request for a suspended or deactivated account." },
+      { status: 409 },
+    );
+  }
+
+  if (!joinRequest) {
+    return NextResponse.json(
+      { error: "Join request has already been reviewed." },
+      { status: 409 },
+    );
+  }
 
   return NextResponse.json({ joinRequest }, { status: 200 });
 }

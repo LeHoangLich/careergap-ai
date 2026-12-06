@@ -25,6 +25,13 @@ export async function GET(request: Request) {
   const role = searchParams.get("role")?.trim() ?? "";
   const status = searchParams.get("status")?.trim() ?? "";
 
+  const rawPage = Number.parseInt(searchParams.get("page") ?? "1", 10);
+  const rawLimit = Number.parseInt(searchParams.get("limit") ?? "50", 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
+  const skip = (page - 1) * limit;
+
   const where: Prisma.UserWhereInput = {
     deletedAt: status === "deleted" ? { not: null } : null,
   };
@@ -44,31 +51,43 @@ export async function GET(request: Request) {
     where.accountStatus = status;
   }
 
-  const users = await prisma.user.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      role: true,
-      adminTier: true,
-      phone: true,
-      accountStatus: true,
-      suspendedReason: true,
-      warningCount: true,
-      deletedAt: true,
-      createdAt: true,
-      company: {
-        select: {
-          id: true,
-          name: true,
-          verificationStatus: true,
+  const [users, total] = await Promise.all([
+    prisma.user.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        adminTier: true,
+        phone: true,
+        accountStatus: true,
+        suspendedReason: true,
+        warningCount: true,
+        deletedAt: true,
+        createdAt: true,
+        company: {
+          select: {
+            id: true,
+            name: true,
+            verificationStatus: true,
+          },
         },
       },
+    }),
+    prisma.user.count({ where }),
+  ]);
+
+  return NextResponse.json({
+    users,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
     },
   });
-
-  return NextResponse.json({ users });
 }

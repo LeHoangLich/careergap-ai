@@ -108,8 +108,11 @@ export async function POST(request: Request) {
 
   const existing = await prisma.jobApplication.findUnique({
     where: { jobId_candidateId: { jobId, candidateId: user.id } },
-    select: { id: true },
+    select: { id: true, cvText: true },
   });
+  const cvChanged =
+    Boolean(existing) &&
+    normalizeWhitespace(existing!.cvText) !== normalizeWhitespace(cvText);
 
   const application = await prisma.jobApplication.upsert({
     where: { jobId_candidateId: { jobId, candidateId: user.id } },
@@ -132,6 +135,9 @@ export async function POST(request: Request) {
       cvText,
       coverNote,
       matchScore,
+      ...(cvChanged
+        ? { screeningJson: null, interviewQuestionsJson: null }
+        : {}),
     },
   });
 
