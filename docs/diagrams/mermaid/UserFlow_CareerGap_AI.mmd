@@ -1,0 +1,47 @@
+flowchart TD
+    subgraph C["Hành trình 1: Ứng viên (Candidate)"]
+        C1["Tìm kiếm việc làm<br/>(/ hoặc /it-jobs)"] --> C2["Xem chi tiết JD<br/>(/it-jobs/[slug])"]
+        C2 --> C3["AI Career Gap Studio<br/>(/career-gap)"]
+        C3 --> C4["Tải CV (PDF/DOCX/Text)<br/>& Parse CV/JD bằng AI"]
+        C4 --> C5{"Trúng Cache 7 ngày?"}
+        C5 -- "Có" --> C7["Hiển thị Match %,<br/>Evidence Rubric & Roadmap"]
+        C5 -- "Không" --> C6["Kiểm tra Quota &<br/>Chấm điểm Evidence-Gated"]
+        C6 --> C7
+        C7 --> C8["Tick Checklist, Diff,<br/>Rewrite CV & Export .md"]
+        C8 --> C9["Mở ApplyJobModal<br/>(Kiểm tra AI Score Integrity)"]
+        C9 --> C10["Theo dõi đơn<br/>(/my-applications)"]
+    end
+
+    subgraph R["Hành trình 2: Nhà tuyển dụng (Recruiter)"]
+        R1["Đăng ký & Xác minh Email<br/>(/verify-email)"] --> R2["Onboarding DN theo MST<br/>(/recruiter/onboarding)"]
+        R2 --> R3{"MST đã tồn tại?"}
+        R3 -- "Có" --> R4["Gửi CompanyJoinRequest<br/>chờ công ty duyệt"]
+        R3 -- "Không" --> R5["Tạo Company mới<br/>& Tải giấy phép KD"]
+        R4 --> R6["Recruiter Dashboard<br/>(/recruiter)"]
+        R5 --> R6
+        R6 --> R7["Đăng tin tuyển dụng<br/>(AI Auto-fill JD)"]
+        R7 --> R8{"Kiểm duyệt 2 lớp<br/>(Từ khóa + AI)"}
+        R8 -- "An toàn" --> R9["Hiển thị công khai<br/>(approved)"]
+        R8 -- "Gắn cờ" --> R10["Chờ Admin duyệt<br/>(pending_moderation)"]
+        R9 --> R11["Batch AI Screening (≤20 CV)<br/>& Sinh câu hỏi phỏng vấn"]
+    end
+
+    subgraph A["Hành trình 3: Quản trị viên (Admin)"]
+        A1["Admin Control Panel<br/>(/admin/verifications)"] --> A2["Duyệt hồ sơ GPKD<br/>(approve / reject)"]
+        A1 --> A3["Kiểm duyệt tin gắn cờ<br/>(approved / rejected / removed)"]
+        A1 --> A4["Xử lý JobReport<br/>(dismiss / remove_job /<br/>warn / suspend_recruiter)"]
+        A2 --> A5["Ghi AdminAuditLog"]
+        A3 --> A5
+        A4 --> A5
+    end
+
+    R5 -. "Gửi GPKD xác minh" .-> A2
+    R10 -. "Đợi duyệt tin" .-> A3
+    C2 -. "Báo cáo vi phạm" .-> A4
+
+    classDef cStyle fill:#ecfdf5,stroke:#059669,stroke-width:1.4px,color:#064e3b
+    classDef rStyle fill:#fffbeb,stroke:#d97706,stroke-width:1.4px,color:#78350f
+    classDef aStyle fill:#fef2f2,stroke:#dc2626,stroke-width:1.4px,color:#7f1d1d
+    class C1,C2,C3,C4,C5,C6,C7,C8,C9,C10 cStyle
+    class R1,R2,R3,R4,R5,R6,R7,R8,R9,R10,R11 rStyle
+    class A1,A2,A3,A4,A5 aStyle

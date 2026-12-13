@@ -1,0 +1,53 @@
+flowchart TB
+    subgraph Client["Tầng Người dùng (Client / Browser)"]
+        Browser["Trình duyệt Desktop / Mobile<br/>(Cookie Phiên HTTP-only, Cookie i18n EN/VI)"]
+    end
+
+    subgraph Cloud["Nền tảng Triển khai (Vercel / Render Node.js)"]
+        subgraph NextApp["Next.js 15 App Router (TypeScript + React 19)"]
+            Headers["Security Headers<br/>(HSTS, X-Frame-Options: DENY,<br/>nosniff, Referrer-Policy)"]
+            UI["Presentation Layer (RSC & Client Components)<br/>13 pages • 16 components • Tailwind CSS v4"]
+            API["API Layer — 44 RESTful Route Handlers<br/>/api/auth • /api/jobs • /api/career-gap<br/>/api/applications • /api/recruiter • /api/admin"]
+        end
+
+        subgraph Services["Domain Services & AI Engine (src/lib/*)"]
+            Auth["AuthService & RBAC<br/>(scrypt, HMAC-SHA256, adminTier)"]
+            Rate["RateLimit & Cache<br/>(SHA-256 inputHash • 7 ngày)"]
+            Mod["JobModerationService<br/>(Regex chống lách + AI Check 4s)"]
+            Doc["Document Extractor<br/>(unpdf • mammoth • pdf-client-fallback)"]
+            Score["ScoringEngine & SkillRubric<br/>(Evidence-Gated Deterministic 0–100%)"]
+            LLM["LlmClient & Safety Guard<br/>(redactPiiForLlm + wrapUntrustedContent<br/>+ AbortSignal Timeout + Telemetry)"]
+        end
+    end
+
+    subgraph Data["Tầng Lưu trữ & Dịch vụ ngoài"]
+        DB["Neon PostgreSQL<br/>(14 Prisma Models • Pooled DATABASE_URL<br/>& Direct DIRECT_URL for Migrations)"]
+        Providers["Multi-Provider LLM Chain<br/>1. DeepSeek (deepseek-chat)<br/>2. Google Gemini (@ai-sdk/google)<br/>3. OpenAI (@ai-sdk/openai)<br/>4. Smart Mock Fallback (Offline/Test)"]
+        Mail["MailerService<br/>(Email xác minh & thông báo)"]
+    end
+
+    Browser -->|HTTPS| Headers --> UI
+    Browser -->|REST JSON / Multipart| API
+    UI --> API
+    API --> Auth
+    API --> Rate
+    API --> Mod
+    API --> Doc
+    API --> Score
+    Mod --> LLM
+    Score --> LLM
+    Auth --> DB
+    Rate --> DB
+    Mod --> DB
+    API -->|Prisma ORM v6| DB
+    LLM -->|Vercel AI SDK v4| Providers
+    Auth --> Mail
+
+    classDef client fill:#eef2ff,stroke:#4f46e5,stroke-width:1.5px,color:#1e1b4b
+    classDef app fill:#f0f9ff,stroke:#0284c7,stroke-width:1.5px,color:#0c4a6e
+    classDef svc fill:#ecfdf5,stroke:#059669,stroke-width:1.5px,color:#064e3b
+    classDef data fill:#fffbeb,stroke:#d97706,stroke-width:1.5px,color:#78350f
+    class Browser client
+    class Headers,UI,API app
+    class Auth,Rate,Mod,Doc,Score,LLM svc
+    class DB,Providers,Mail data

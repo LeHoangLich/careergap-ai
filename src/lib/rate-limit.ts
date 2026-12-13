@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db";
 import type { RoadmapContext } from "@/lib/roadmap-context";
 
@@ -260,24 +260,61 @@ async function runConsumeRateLimit(
   };
 }
 
+class RateLimitExceededError extends Error {
+  constructor(
+    public readonly limit: number,
+    public readonly retryAfterSeconds: number,
+  ) {
+    super("Rate limit exceeded");
+  }
+}
+
 async function consumeRateLimitWithContext(
   context: ReturnType<typeof getRateLimitContext>,
 ): Promise<AnalyzeRateLimitStatus & { allowed: boolean }> {
-  if (typeof prisma.$transaction === "function") {
-    const maxAttempts = 3;
-    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      try {
-        return await prisma.$transaction(
-          (tx) => runConsumeRateLimit(tx, context),
-          { isolationLevel: "Serializable" },
-        );
-      } catch (err) {
-        const code = (err as { code?: string })?.code;
-        if (code === "P2034" && attempt < maxAttempts - 1) {
-          continue;
+  if (typeof prisma.$transaction === "function" && typeof prisma.$queryRaw === "function") {
+    const { windowKey, retryAfterSeconds, checks } = context;
+    const primary = checks[0];
+    // Sort by key to avoid AB-BA row-lock deadlocks across overlapping checks.
+    const sortedChecks = [...checks].sort((a, b) => a.key.localeCompare(b.key));
+
+    try {
+      const countsByKey = await prisma.$transaction(async (tx) => {
+        const result = new Map<string, number>();
+        for (const check of sortedChecks) {
+          const rows = await tx.$queryRaw<Array<{ count: number }>>`
+            INSERT INTO "ApiRateLimit" ("id", "key", "windowKey", "count", "updatedAt")
+            VALUES (${randomUUID()}, ${check.key}, ${windowKey}, 1, NOW())
+            ON CONFLICT ("key", "windowKey") DO UPDATE
+              SET "count" = "ApiRateLimit"."count" + 1, "updatedAt" = NOW()
+              WHERE "ApiRateLimit"."count" < ${check.limit}
+            RETURNING "count"
+          `;
+          if (rows.length === 0) {
+            throw new RateLimitExceededError(check.limit, retryAfterSeconds);
+          }
+          result.set(check.key, Number(rows[0].count));
         }
-        throw err;
+        return result;
+      });
+
+      const newPrimaryCount = countsByKey.get(primary.key) ?? 0;
+      return {
+        allowed: true,
+        limit: primary.limit,
+        remaining: Math.max(0, primary.limit - newPrimaryCount),
+        retryAfterSeconds,
+      };
+    } catch (err) {
+      if (err instanceof RateLimitExceededError) {
+        return {
+          allowed: false,
+          limit: err.limit,
+          remaining: 0,
+          retryAfterSeconds: err.retryAfterSeconds,
+        };
       }
+      throw err;
     }
   }
   return runConsumeRateLimit(prisma, context);
