@@ -152,7 +152,7 @@
     - `npx vitest run --fileParallelism=false` PASS 100%.
     - `npm run build` thoát mã `0`.
 
-- [ ] **Task 5.2: Đóng gói Bộ tài liệu bàn giao (`.docx` cho người dùng 0% IT theo skill `client-handover-docx` + tài liệu kỹ thuật nội bộ)**
+- [x] **Task 5.2: Đóng gói Bộ tài liệu bàn giao (`.docx` cho người dùng 0% IT theo skill `client-handover-docx` + tài liệu kỹ thuật nội bộ)**
   - **Mục tiêu:** Bàn giao tách bạch (1) Tài liệu hướng dẫn sử dụng `.docx` cho người dùng cuối kèm ảnh chụp màn hình thật có khoanh số (`docs/handover/`) tuân thủ skill `client-handover-docx`, và (2) Tài liệu kỹ thuật/vận hành nội bộ (cấu hình `.env`, cảnh báo chi phí AI/Billing Alert, hướng dẫn build/deploy).
   - **File/Module tác động:**
     - `docs/handover/*` (mới)
