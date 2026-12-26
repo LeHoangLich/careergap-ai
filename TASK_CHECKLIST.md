@@ -68,7 +68,7 @@
     - `npm run typecheck` thoát mã `0`.
     - Gọi `GET /api/recruiter/jd-template` trả `200 OK`, `Content-Type` chuẩn `.docx`, mở được bằng `mammoth` không lỗi và chứa đủ 11 nhãn trường.
 
-- [ ] **Task 3.2: Nâng cấp `jd-parser.ts` (2 chế độ: Template xác định & AI tự do chống bịa) + API `POST /api/recruiter/parse-jd-file`**
+- [x] **Task 3.2: Nâng cấp `jd-parser.ts` (2 chế độ: Template xác định & AI tự do chống bịa) + API `POST /api/recruiter/parse-jd-file`**
   - **Mục tiêu:**
     - Đọc file `.pdf`/`.docx` (tái sử dụng `extractCvFromFile()` kiểm tra magic bytes & 5 MB), yêu cầu `requireRecruiter()` + rate limit.
     - **Chế độ 1 (File mẫu chuẩn):** `parseStructuredTemplateJd()` đọc trực tiếp từng trường theo nhãn — trường để trống trả `null`/`""`/`[]`.

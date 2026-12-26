@@ -20,7 +20,7 @@ const createJobSchema = z
     salaryMin: z.number().int().min(0),
     salaryMax: z.number().int().min(0),
     currency: z.string().trim().min(1).max(10).default("USD"),
-    level: z.enum(["Junior", "Mid-Senior", "Senior", "Lead"]),
+    level: z.enum(["Intern", "Fresher", "Junior", "Mid-Senior", "Senior", "Lead"]),
     skills: z.array(z.string().trim().min(1)).min(1, "At least one skill is required.").max(20),
     summary: z.string().trim().min(10, "Summary must be at least 10 characters.").max(600),
     description: z.string().trim().min(20, "Description must be at least 20 characters.").max(10000),
