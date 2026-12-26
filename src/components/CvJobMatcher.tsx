@@ -20,6 +20,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import type { ParsedCvProfile } from "@/lib/cv-parser";
 import { formatSalaryRange } from "@/lib/job-filters";
 import type { JobRecommendation } from "@/lib/job-recommender";
+import { SAMPLE_IT_CVS, type SampleCvItem } from "@/lib/sample-cvs";
 import { buildJobSearchUrl } from "@/lib/seo-query";
 
 export const CV_HANDOFF_STORAGE_KEY = "careergap_handoff_cv";
@@ -204,6 +205,32 @@ export function CvJobMatcher({
     }
   };
 
+  const handleSelectSampleCv = async (sample: SampleCvItem) => {
+    if (loading) return;
+    const text = isVi ? sample.cvTextVi : sample.cvTextEn;
+    setLoading(true);
+    setError(null);
+    setExtractionNotice(null);
+    setUploadedFileName(sample.fileName);
+
+    try {
+      const res = await fetch("/api/jobs/recommend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cvText: text, locale }),
+      });
+      await handleRecommendResponse(res);
+    } catch {
+      setError(
+        isVi
+          ? "Lỗi kết nối khi phân tích CV mẫu."
+          : "Network error while analyzing sample CV.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleReset = () => {
     setParsedCv(null);
     setRecommendations(null);
@@ -307,6 +334,28 @@ export function CvJobMatcher({
               </button>
             )}
           </div>
+        </div>
+
+        {/* 5 Humanized Sample IT CVs Quick-Picker */}
+        <div className="mt-3.5 flex flex-wrap items-center gap-1.5 border-t border-brand-200/70 pt-3">
+          <span className="mr-1 text-[11px] font-bold text-muted">
+            {isVi ? "Thử nhanh 5 CV IT mẫu:" : "Try 5 realistic IT CVs:"}
+          </span>
+          {SAMPLE_IT_CVS.map((sample) => (
+            <button
+              key={sample.id}
+              type="button"
+              disabled={loading}
+              onClick={() => handleSelectSampleCv(sample)}
+              title={isVi ? sample.contextVi : sample.contextEn}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-card px-2.5 py-1 text-[11px] font-semibold text-ink-2 transition-colors hover:border-brand-700/40 hover:bg-brand-50 hover:text-brand-700 disabled:opacity-50"
+            >
+              <span>{sample.candidateName}</span>
+              <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">
+                {isVi ? sample.badgeVi : sample.badgeEn}
+              </span>
+            </button>
+          ))}
         </div>
 
         {showPasteBox && (

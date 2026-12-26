@@ -51,6 +51,7 @@ import {
 } from "@/lib/rubric";
 import { CV_HANDOFF_STORAGE_KEY } from "@/components/CvJobMatcher";
 import type { ParsedCvProfile } from "@/lib/cv-parser";
+import { SAMPLE_IT_CVS } from "@/lib/sample-cvs";
 import {
   COMPANY_TYPE_OPTIONS,
   DEFAULT_ROADMAP_CONTEXT,
@@ -1786,6 +1787,33 @@ export function CareerGapStudio({
                     {isVi ? "Tải CV Mẫu Developer" : "Load Sample Developer CV"}
                   </span>
                 </button>
+              </div>
+
+              {/* 5 Humanized Vietnamese IT Sample CVs */}
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-slate-50/70 px-3 py-2">
+                <span className="mr-1 text-[11px] font-bold text-muted">
+                  {isVi ? "5 CV IT ngữ cảnh thật:" : "5 Realistic IT CVs:"}
+                </span>
+                {SAMPLE_IT_CVS.map((sample) => (
+                  <button
+                    key={sample.id}
+                    type="button"
+                    onClick={() => {
+                      setCvText(isVi ? sample.cvTextVi : sample.cvTextEn);
+                      setUploadedFileName(sample.fileName);
+                      setUploadNotice(null);
+                      setParsedCv(null);
+                      setCvParseError(null);
+                    }}
+                    title={isVi ? sample.contextVi : sample.contextEn}
+                    className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-card px-2.5 py-0.5 text-[11px] font-semibold text-ink-2 transition-colors hover:border-brand-700/40 hover:bg-brand-50 hover:text-brand-700"
+                  >
+                    <span>{sample.candidateName}</span>
+                    <span className="rounded bg-brand-50 px-1 py-0.5 text-[9px] font-bold text-brand-700">
+                      {isVi ? sample.badgeVi : sample.badgeEn}
+                    </span>
+                  </button>
+                ))}
               </div>
 
               {/* Upload Drop / Action Bar */}
