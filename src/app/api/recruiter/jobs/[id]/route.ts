@@ -4,16 +4,26 @@ import { requireRecruiter } from "@/lib/auth-cookie";
 import { parseJsonArray, prisma } from "@/lib/db";
 import { assessJobModerationRisk } from "@/lib/job-moderation";
 import { formatCitySlug, formatSeoQuery } from "@/lib/seo-query";
+import { isValidJobCity, normalizeVietnamCity } from "@/lib/vietnam-cities";
 
 const patchJobSchema = z
   .object({
     title: z.string().trim().min(3).max(120).optional(),
-    city: z.enum(["Ho Chi Minh", "Ha Noi", "Da Nang", "Remote"]).optional(),
+    city: z
+      .string()
+      .trim()
+      .transform((val) => normalizeVietnamCity(val, { allowRemote: true }) ?? val)
+      .refine((val) => isValidJobCity(val), {
+        message: "Please select a valid Vietnam province/city.",
+      })
+      .optional(),
     workMode: z.enum(["At Office", "Hybrid", "Remote"]).optional(),
     salaryMin: z.number().int().min(0).optional(),
     salaryMax: z.number().int().min(0).optional(),
     currency: z.string().trim().min(1).max(10).optional(),
-    level: z.enum(["Junior", "Mid-Senior", "Senior", "Lead"]).optional(),
+    level: z
+      .enum(["Intern", "Fresher", "Junior", "Mid-Senior", "Senior", "Lead"])
+      .optional(),
     skills: z.array(z.string().trim().min(1)).min(1).max(20).optional(),
     summary: z.string().trim().min(10).max(600).optional(),
     description: z.string().trim().min(20).max(10000).optional(),

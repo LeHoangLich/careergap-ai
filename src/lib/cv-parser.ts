@@ -20,9 +20,25 @@ export interface ParsedCvProject {
   summary: string;
 }
 
+export interface ExperienceIntervalDetail {
+  label: string;
+  startYm: string; // "YYYY-MM"
+  endYm: string; // "YYYY-MM"
+  months: number;
+}
+
+export interface ExperienceBreakdown {
+  mergedYears: number;
+  rawSumYears: number;
+  overlappedMonths: number;
+  calculationMethod: "interval_merge" | "explicit_mention" | "llm_fallback";
+  intervals: ExperienceIntervalDetail[];
+}
+
 export interface ParsedCvProfile {
   candidateName: string | null;
   totalYearsExperience: number; // 0..40, rounded to 1 decimal max
+  experienceBreakdown?: ExperienceBreakdown;
   summary: string;
   skills: string[];
   experiences: ParsedCvExperience[];
@@ -45,8 +61,48 @@ const EDUCATION_SECTION_RE =
 const OTHER_SECTION_RE =
   /^(?:[#*\-•\d.)\s]*)(?:summary|profile|about(?:\s+me)?|education|skills|technical\s+skills|certifications?|awards?|languages?|interests?|references?|tóm\s+tắt|giới\s+thiệu|học\s+vấn|kỹ\s+năng|chứng\s+chỉ|giải\s+thưởng|ngoại\s+ngữ)(?:\s*[:：\-].*|\s*)$/i;
 
-const DATE_RANGE_RE =
-  /(?<![\d/])(?:(\d{1,2})\/)?((?:19|20)\d{2})\s*(?:[-–—]|to|đến)\s*(?:(present|current|now|hiện\s*tại|nay)|(?:(\d{1,2})\/)?((?:19|20)\d{2}))(?![\d/])/gi;
+const MONTH_NAME_MAP: Record<string, number> = {
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
+};
+
+const MONTH_NAME_PATTERN =
+  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+
+const SINGLE_DATE_TOKEN =
+  `(?:(?:tháng|thg|t)\\s*(\\d{1,2})\\s*(?:[/.\\-]|năm\\s*)?((?:19|20)\\d{2})|(${MONTH_NAME_PATTERN})\\.?\\s*,?\\s*((?:19|20)\\d{2})|(\\d{1,2})[/.\\-]((?:19|20)\\d{2})|((?:19|20)\\d{2})[/.\\-](\\d{1,2})|((?:19|20)\\d{2}))`;
+
+const ONGOING_TOKEN =
+  "(present|current|now|today|hiện\\s*tại|hiện\\s*nay|nay)";
+
+const MULTI_DATE_RANGE_RE = new RegExp(
+  `(?<![\\d/.])(${SINGLE_DATE_TOKEN})\\s*(?:[-–—]|to|đến|tới)\\s*(?:${ONGOING_TOKEN}|(${SINGLE_DATE_TOKEN}))(?![\\d/.])`,
+  "giu",
+);
+
+const DATE_RANGE_RE = MULTI_DATE_RANGE_RE;
 
 const YEARS_EXPERIENCE_RE = /(\d+(?:\.\d+)?)\+?\s*(?:years?|yrs?|năm)/i;
 
@@ -116,103 +172,252 @@ function extractCandidateName(cvText: string): string | null {
   return null;
 }
 
-function computeTotalYearsExperience(cvText: string): number {
-  const now = new Date();
+function parseSingleDateToken(token: string): { year: number; month: number } | null {
+  const trimmed = token.trim();
+  if (!trimmed) return null;
+
+  // Vietnamese: "Tháng 3/2022", "Tháng 03 năm 2022", "T3/2022", "Thg 11.2023"
+  const viMatch = trimmed.match(
+    /^(?:tháng|thg|t)\s*(\d{1,2})\s*(?:[/.\-]|năm\s*)?((?:19|20)\d{2})$/i,
+  );
+  if (viMatch) {
+    const month = Number.parseInt(viMatch[1], 10);
+    const year = Number.parseInt(viMatch[2], 10);
+    if (month >= 1 && month <= 12) return { year, month };
+    return null;
+  }
+
+  // English month name: "Jan 2022", "Sept. 2021", "March, 2023"
+  const enMatch = trimmed.match(
+    new RegExp(`^(${MONTH_NAME_PATTERN})\\.?\\s*,?\\s*((?:19|20)\\d{2})$`, "i"),
+  );
+  if (enMatch) {
+    const month = MONTH_NAME_MAP[enMatch[1].toLowerCase()];
+    const year = Number.parseInt(enMatch[2], 10);
+    if (month) return { year, month };
+    return null;
+  }
+
+  // Numeric MM/YYYY, MM.YYYY, MM-YYYY
+  const mYMatch = trimmed.match(/^(\d{1,2})[/.\-]((?:19|20)\d{2})$/);
+  if (mYMatch) {
+    const month = Number.parseInt(mYMatch[1], 10);
+    const year = Number.parseInt(mYMatch[2], 10);
+    if (month >= 1 && month <= 12) return { year, month };
+    return null;
+  }
+
+  // Numeric YYYY-MM, YYYY/MM
+  const yMMatch = trimmed.match(/^((?:19|20)\d{2})[/.\-](\d{1,2})$/);
+  if (yMMatch) {
+    const year = Number.parseInt(yMMatch[1], 10);
+    const month = Number.parseInt(yMMatch[2], 10);
+    if (month >= 1 && month <= 12) return { year, month };
+    return null;
+  }
+
+  // Year only: "2022"
+  const yearOnly = trimmed.match(/^((?:19|20)\d{2})$/);
+  if (yearOnly) {
+    return { year: Number.parseInt(yearOnly[1], 10), month: 1 };
+  }
+
+  return null;
+}
+
+function formatYm(monthIndex: number): string {
+  const year = Math.floor(monthIndex / 12);
+  const month = (monthIndex % 12) + 1;
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+interface RawWorkInterval {
+  startIdx: number;
+  endIdx: number;
+  label: string;
+}
+
+function extractDateIntervalsFromLine(
+  line: string,
+  label: string,
+  now: Date,
+): RawWorkInterval[] {
   const currentYear = now.getUTCFullYear();
   const currentMonth = now.getUTCMonth() + 1;
+  const results: RawWorkInterval[] = [];
 
-  const experienceIntervals: Array<[number, number]> = [];
-  const generalIntervals: Array<[number, number]> = [];
-  let section: "none" | "experience" | "education" | "other" = "none";
+  MULTI_DATE_RANGE_RE.lastIndex = 0;
+  for (const match of line.matchAll(MULTI_DATE_RANGE_RE)) {
+    const startToken = match[1];
+    const ongoingKeyword = match[11];
+    const endToken = match[12];
 
-  for (const rawLine of cvText.split(/\r?\n/)) {
-    const trimmed = rawLine.trim();
-    if (!trimmed) continue;
+    const startParsed = startToken ? parseSingleDateToken(startToken) : null;
+    if (!startParsed) continue;
 
-    if (trimmed.length <= 100) {
-      if (EXPERIENCE_SECTION_RE.test(trimmed)) {
-        section = "experience";
-        continue;
-      }
-      if (EDUCATION_SECTION_RE.test(trimmed)) {
-        section = "education";
-        continue;
-      }
-      if (PROJECTS_SECTION_RE.test(trimmed) || OTHER_SECTION_RE.test(trimmed)) {
-        section = "other";
-        continue;
-      }
+    let endParsed: { year: number; month: number } | null = null;
+    if (ongoingKeyword) {
+      endParsed = { year: currentYear, month: currentMonth };
+    } else if (endToken) {
+      endParsed = parseSingleDateToken(endToken);
     }
+    if (!endParsed) continue;
 
-    if (section === "education") {
-      continue;
+    const startIdx = startParsed.year * 12 + (startParsed.month - 1);
+    const endIdx = endParsed.year * 12 + (endParsed.month - 1);
+    if (endIdx > startIdx) {
+      results.push({
+        startIdx,
+        endIdx,
+        label: label || match[0].trim(),
+      });
     }
+  }
+  MULTI_DATE_RANGE_RE.lastIndex = 0;
 
-    for (const match of trimmed.matchAll(DATE_RANGE_RE)) {
-      const startMonthRaw = match[1];
-      const startYear = Number.parseInt(match[2], 10);
-      const ongoingKeyword = match[3];
-      const endMonthRaw = match[4];
-      const endYearRaw = match[5];
+  return results;
+}
 
-      const startMonth = startMonthRaw ? Number.parseInt(startMonthRaw, 10) : 1;
-      if (startMonth < 1 || startMonth > 12) continue;
-
-      let endYear: number;
-      let endMonth: number;
-
-      if (ongoingKeyword) {
-        endYear = currentYear;
-        endMonth = currentMonth;
-      } else if (endYearRaw) {
-        endYear = Number.parseInt(endYearRaw, 10);
-        endMonth = endMonthRaw ? Number.parseInt(endMonthRaw, 10) : 1;
-        if (endMonth < 1 || endMonth > 12) continue;
-      } else {
-        continue;
-      }
-
-      const startIdx = startYear * 12 + startMonth;
-      const endIdx = endYear * 12 + endMonth;
-      if (endIdx > startIdx) {
-        if (section === "experience") {
-          experienceIntervals.push([startIdx, endIdx]);
-        } else {
-          generalIntervals.push([startIdx, endIdx]);
-        }
-      }
+export function computeExperienceTimeline(
+  cvText: string,
+  experiences?: ParsedCvExperience[],
+  llmYearsFallback?: number,
+  now: Date = new Date(),
+): ExperienceBreakdown {
+  const structuredIntervals: RawWorkInterval[] = [];
+  if (experiences && experiences.length > 0) {
+    for (const exp of experiences) {
+      if (!exp.period?.trim()) continue;
+      const label = [exp.role?.trim(), exp.company?.trim()]
+        .filter(Boolean)
+        .join(" @ ");
+      structuredIntervals.push(
+        ...extractDateIntervalsFromLine(exp.period, label, now),
+      );
     }
   }
 
-  const intervals =
-    experienceIntervals.length > 0 ? experienceIntervals : generalIntervals;
+  let intervals: RawWorkInterval[] = structuredIntervals;
 
-  if (intervals.length > 0) {
-    intervals.sort((a, b) => a[0] - b[0]);
-    const merged: Array<[number, number]> = [intervals[0]];
-    for (let i = 1; i < intervals.length; i += 1) {
-      const [start, end] = intervals[i];
-      const last = merged[merged.length - 1];
-      if (start <= last[1]) {
-        last[1] = Math.max(last[1], end);
-      } else {
-        merged.push([start, end]);
+  if (intervals.length === 0) {
+    const experienceIntervals: RawWorkInterval[] = [];
+    const generalIntervals: RawWorkInterval[] = [];
+    let section: "none" | "experience" | "education" | "other" = "none";
+
+    for (const rawLine of cvText.split(/\r?\n/)) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) continue;
+
+      if (trimmed.length <= 100) {
+        if (EXPERIENCE_SECTION_RE.test(trimmed)) {
+          section = "experience";
+          continue;
+        }
+        if (EDUCATION_SECTION_RE.test(trimmed)) {
+          section = "education";
+          continue;
+        }
+        if (PROJECTS_SECTION_RE.test(trimmed) || OTHER_SECTION_RE.test(trimmed)) {
+          section = "other";
+          continue;
+        }
+      }
+
+      if (section === "education") {
+        continue;
+      }
+
+      const found = extractDateIntervalsFromLine(trimmed, "", now);
+      if (found.length > 0) {
+        if (section === "experience") {
+          experienceIntervals.push(...found);
+        } else {
+          generalIntervals.push(...found);
+        }
       }
     }
-    const totalMonths = merged.reduce(
+
+    intervals =
+      experienceIntervals.length > 0 ? experienceIntervals : generalIntervals;
+  }
+
+  if (intervals.length > 0) {
+    const sorted = [...intervals].sort((a, b) =>
+      a.startIdx !== b.startIdx ? a.startIdx - b.startIdx : a.endIdx - b.endIdx,
+    );
+
+    const rawMonths = sorted.reduce(
+      (sum, item) => sum + (item.endIdx - item.startIdx),
+      0,
+    );
+
+    const merged: Array<[number, number]> = [
+      [sorted[0].startIdx, sorted[0].endIdx],
+    ];
+    for (let i = 1; i < sorted.length; i += 1) {
+      const { startIdx, endIdx } = sorted[i];
+      const last = merged[merged.length - 1];
+      if (startIdx <= last[1]) {
+        last[1] = Math.max(last[1], endIdx);
+      } else {
+        merged.push([startIdx, endIdx]);
+      }
+    }
+
+    const mergedMonths = merged.reduce(
       (sum, [start, end]) => sum + (end - start),
       0,
     );
-    return clampYears(totalMonths / 12);
+    const overlappedMonths = Math.max(0, rawMonths - mergedMonths);
+
+    return {
+      mergedYears: clampYears(mergedMonths / 12),
+      rawSumYears: clampYears(rawMonths / 12),
+      overlappedMonths,
+      calculationMethod: "interval_merge",
+      intervals: sorted.map((item) => ({
+        label: item.label,
+        startYm: formatYm(item.startIdx),
+        endYm: formatYm(item.endIdx),
+        months: item.endIdx - item.startIdx,
+      })),
+    };
   }
 
   const explicitMatch = cvText.match(YEARS_EXPERIENCE_RE);
   if (explicitMatch) {
-    const parsed = Number.parseFloat(explicitMatch[1]);
-    return clampYears(parsed);
+    const parsed = clampYears(Number.parseFloat(explicitMatch[1]));
+    return {
+      mergedYears: parsed,
+      rawSumYears: parsed,
+      overlappedMonths: 0,
+      calculationMethod: "explicit_mention",
+      intervals: [],
+    };
   }
 
-  return 0;
+  if (
+    typeof llmYearsFallback === "number" &&
+    Number.isFinite(llmYearsFallback) &&
+    llmYearsFallback > 0
+  ) {
+    const fallbackYears = clampYears(llmYearsFallback);
+    return {
+      mergedYears: fallbackYears,
+      rawSumYears: fallbackYears,
+      overlappedMonths: 0,
+      calculationMethod: "llm_fallback",
+      intervals: [],
+    };
+  }
+
+  return {
+    mergedYears: 0,
+    rawSumYears: 0,
+    overlappedMonths: 0,
+    calculationMethod: "explicit_mention",
+    intervals: [],
+  };
 }
 
 function extractSingleDateRange(line: string): {
@@ -449,9 +654,10 @@ export function parseCvMock(
   locale: Locale = "en",
 ): ParsedCvProfile {
   const candidateName = extractCandidateName(cvText);
-  const totalYearsExperience = computeTotalYearsExperience(cvText);
   const skills = dedupeStringsCaseInsensitive(extractSkillsFromText(cvText));
   const { experiences, projects } = parseSections(cvText);
+  const experienceBreakdown = computeExperienceTimeline(cvText, experiences);
+  const totalYearsExperience = experienceBreakdown.mergedYears;
   const summary = buildMockCvSummary({
     candidateName,
     totalYearsExperience,
@@ -464,6 +670,7 @@ export function parseCvMock(
   return {
     candidateName,
     totalYearsExperience,
+    experienceBreakdown,
     summary,
     skills,
     experiences,
@@ -484,7 +691,7 @@ function buildCvLlmPrompts(
     `Write the summary in ${localeLabel} (1-2 concise sentences).`,
     "Rules:",
     "- candidateName: candidate full name if present, otherwise null.",
-    "- totalYearsExperience: numeric years of professional experience from 0 to 40 (rounded to 1 decimal max).",
+    "- totalYearsExperience: numeric years of professional experience from 0 to 40 (rounded to 1 decimal max). Merge overlapping date ranges when the candidate worked at multiple companies concurrently — NEVER double-count overlapping months, and exclude education periods.",
     "- skills: canonical technical skills found across the CV.",
     "- experiences: up to 6 work experience entries with role, company, period, and concise highlights. Put only the employer/organization name in company (empty string if omitted); never put action descriptions or bullet summaries in company.",
     "- projects: up to 6 notable projects with name, techStack (canonical skills used), and summary.",
@@ -534,9 +741,16 @@ function normalizeLlmParsedCv(
     };
   });
 
+  const experienceBreakdown = computeExperienceTimeline(
+    cvText,
+    experiences,
+    raw.totalYearsExperience,
+  );
+
   return {
     candidateName,
-    totalYearsExperience: clampYears(raw.totalYearsExperience),
+    totalYearsExperience: experienceBreakdown.mergedYears,
+    experienceBreakdown,
     summary: raw.summary.trim(),
     skills,
     experiences,
