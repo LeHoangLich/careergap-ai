@@ -57,7 +57,7 @@
 
 ## Giai đoạn 3: Format JD `.docx` chuẩn & Upload JD PDF/DOCX chống bịa thông tin (Ý #2)
 
-- [ ] **Task 3.1: Cài đặt `docx`, xây dựng Generator file mẫu JD chuẩn & API tải mẫu**
+- [x] **Task 3.1: Cài đặt `docx`, xây dựng Generator file mẫu JD chuẩn & API tải mẫu**
   - **Mục tiêu:** Cài package `docx`, xây dựng trình sinh file `CareerGap_JD_Template.docx` có mã nhận diện `[CAREERGAP_JD_TEMPLATE_V1]` và bảng 11 trường khớp 1-1 với form đăng tin tuyển dụng (có hướng dẫn ngắn cho HR).
   - **File/Module tác động:**
     - `package.json`, `package-lock.json`
