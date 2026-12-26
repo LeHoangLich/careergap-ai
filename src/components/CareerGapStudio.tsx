@@ -49,6 +49,7 @@ import {
   normalizeCareerLevel,
   type CareerLevel,
 } from "@/lib/rubric";
+import { CV_HANDOFF_STORAGE_KEY } from "@/components/CvJobMatcher";
 import type { ParsedCvProfile } from "@/lib/cv-parser";
 import {
   COMPANY_TYPE_OPTIONS,
@@ -256,6 +257,31 @@ export function CareerGapStudio({
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [analysisStep, setAnalysisStep] = useState<0 | 1 | 2>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(CV_HANDOFF_STORAGE_KEY);
+      if (!raw) return;
+      const handoff = JSON.parse(raw) as {
+        cvText?: string;
+        parsedCv?: ParsedCvProfile | null;
+      };
+      if (handoff.cvText && handoff.cvText.trim().length > 0) {
+        setCvText(handoff.cvText);
+      }
+      if (handoff.parsedCv) {
+        setParsedCv(handoff.parsedCv);
+        if (handoff.parsedCv.skills.length > 0) {
+          setCurrentSkills((prev) =>
+            prev.length > 0 ? prev : handoff.parsedCv!.skills,
+          );
+        }
+      }
+      sessionStorage.removeItem(CV_HANDOFF_STORAGE_KEY);
+    } catch {
+      // Ignore malformed or restricted storage
+    }
+  }, []);
 
   useEffect(() => {
     if (!isAnalyzing) {
@@ -1913,6 +1939,16 @@ export function CareerGapStudio({
                       <span className="text-xs text-body">
                         {isVi ? "năm thực tế" : "actual years"}
                       </span>
+                      <Link
+                        href="/it-jobs"
+                        className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:underline"
+                      >
+                        <span>
+                          {isVi
+                            ? "Xem xếp hạng tất cả việc làm →"
+                            : "Rank all open jobs →"}
+                        </span>
+                      </Link>
                       {parsedCv.experienceBreakdown &&
                         parsedCv.experienceBreakdown.overlappedMonths > 0 && (
                           <span

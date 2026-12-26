@@ -42,7 +42,7 @@
     - `npm run typecheck` thoát mã `0`.
     - `npx vitest run tests/job-recommender.test.ts` PASS toàn bộ case (xếp hạng giảm dần đúng thứ tự, lọc chính xác kỹ năng đặc biệt, kiểm tra file lỗi/vượt 5 MB và rate limit 429).
 
-- [ ] **Task 2.2: Xây dựng giao diện `CvJobMatcher` trên `/it-jobs` và liên kết sang `/career-gap`**
+- [x] **Task 2.2: Xây dựng giao diện `CvJobMatcher` trên `/it-jobs` và liên kết sang `/career-gap`**
   - **Mục tiêu:** Tích hợp khung tải CV (kéo thả `.pdf`/`.docx`, dán text, hoặc chọn nhanh CV mẫu) ngay đầu trang `/it-jobs`; sau khi phân tích, xếp hạng lại trực tiếp danh sách việc làm từ cao đến thấp với thanh `%` trực quan, tag kỹ năng khớp/thiếu, thông tin năm kinh nghiệm đã gộp trùng lặp, và nút **"Phân tích sâu bằng AI"** chuyển sang `/career-gap?job=<slug>` (mang theo CV qua `sessionStorage` để không cần upload lại).
   - **File/Module tác động:**
     - `src/components/CvJobMatcher.tsx` (mới)
