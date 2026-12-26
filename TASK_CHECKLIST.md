@@ -31,7 +31,7 @@
 
 ## Giai đoạn 2: Đề xuất công việc từ CV xếp hạng theo % (Ý #1)
 
-- [ ] **Task 2.1: Xây dựng Engine xếp hạng việc làm xác định & API `POST /api/jobs/recommend`**
+- [x] **Task 2.1: Xây dựng Engine xếp hạng việc làm xác định & API `POST /api/jobs/recommend`**
   - **Mục tiêu:** Nhận file CV (`.pdf`/`.docx`) hoặc `cvText`, gọi `parseCvProfile()` **1 lần duy nhất** (kèm rate limit), sau đó chấm điểm xác định (`0–100%`) cho toàn bộ việc làm công khai (`isActive: true`, `moderationStatus: "approved"`) dựa trên độ khớp kỹ năng (80%, xử lý chính xác ranh giới từ cho `C#`, `.NET`, `C++`, `AI`) + độ khớp cấp bậc/năm kinh nghiệm đã gộp trùng lặp (20%), sắp xếp giảm dần theo `%`.
   - **File/Module tác động:**
     - `src/lib/job-recommender.ts` (mới)
