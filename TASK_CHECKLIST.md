@@ -6,7 +6,7 @@
 
 ## Giai đoạn 1: Minh bạch & Chuẩn hóa Thuật toán tính năm kinh nghiệm (Ý #4)
 
-- [ ] **Task 1.1: Nâng cấp thuật toán gộp khoảng thời gian chồng lấn (Interval Merging) trong `cv-parser.ts`**
+- [x] **Task 1.1: Nâng cấp thuật toán gộp khoảng thời gian chồng lấn (Interval Merging) trong `cv-parser.ts`**
   - **Mục tiêu:** Giải quyết triệt để trường hợp ứng viên làm song song 2+ công ty cùng lúc (không cộng đúp năm kinh nghiệm), áp dụng đồng nhất cho **cả luồng AI thật (DeepSeek/Gemini/OpenAI) lẫn fallback**, mở rộng regex ngày tháng đa định dạng (`MM/YYYY`, `MM.YYYY`, `Jan 2022`, `Tháng 3/2023`, `Present/Nay`), tự bỏ qua mục Học vấn (`Education`), và trả thêm `experienceBreakdown` (`mergedYears`, `rawSumYears`, `overlappedMonths`, `calculationMethod`, `intervals[]`).
   - **File/Module tác động:**
     - `src/lib/cv-parser.ts` (`computeExperienceTimeline`, `DATE_RANGE_RE`, `buildCvLlmPrompts`, `normalizeLlmParsedCv`, `ParsedCvProfile`)
