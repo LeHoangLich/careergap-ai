@@ -6,8 +6,10 @@ import {
   AlertTriangle,
   Briefcase,
   CheckCircle2,
+  Download,
   Edit3,
   ExternalLink,
+  FileSpreadsheet,
   Loader2,
   MessageSquareText,
   Plus,
@@ -19,6 +21,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import type { JdFormFieldKey, StrictParsedJobForm } from "@/lib/jd-parser";
 import { formatDisplayDate, formatSalaryRange } from "@/lib/job-filters";
 
 export interface RecruiterJobItem {
@@ -31,7 +34,7 @@ export interface RecruiterJobItem {
   salaryMin: number;
   salaryMax: number;
   currency: string;
-  level: "Junior" | "Mid-Senior" | "Senior" | "Lead";
+  level: "Intern" | "Fresher" | "Junior" | "Mid-Senior" | "Senior" | "Lead";
   skills: string[];
   summary: string;
   description: string;
@@ -103,13 +106,27 @@ const SAMPLE_BATCH_CVS = [
 
 type ActiveTab = "jobs" | "applications";
 
-const EMPTY_FORM = {
+type JobFormState = {
+  title: string;
+  city: RecruiterJobItem["city"] | "";
+  workMode: RecruiterJobItem["workMode"] | "";
+  salaryMin: string;
+  salaryMax: string;
+  level: RecruiterJobItem["level"] | "";
+  skillsText: string;
+  summary: string;
+  description: string;
+  requirementsText: string;
+  benefitsText: string;
+};
+
+const EMPTY_FORM: JobFormState = {
   title: "",
-  city: "Ho Chi Minh" as RecruiterJobItem["city"],
-  workMode: "Hybrid" as RecruiterJobItem["workMode"],
+  city: "Ho Chi Minh",
+  workMode: "Hybrid",
   salaryMin: "1500",
   salaryMax: "2800",
-  level: "Mid-Senior" as RecruiterJobItem["level"],
+  level: "Mid-Senior",
   skillsText: "",
   summary: "",
   description: "",
@@ -177,9 +194,18 @@ export function RecruiterDashboard({
   // Job Create / Edit form state
   const [formOpen, setFormOpen] = useState(false);
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState<JobFormState>(EMPTY_FORM);
   const [rawJdText, setRawJdText] = useState("");
   const [parsingJd, setParsingJd] = useState(false);
+  const [uploadingJdFile, setUploadingJdFile] = useState(false);
+  const jdFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [jdImportMeta, setJdImportMeta] = useState<{
+    fileName: string;
+    mode: StrictParsedJobForm["mode"];
+    extractedFields: JdFormFieldKey[];
+    missingFields: JdFormFieldKey[];
+    notice?: string | null;
+  } | null>(null);
   const [savingJob, setSavingJob] = useState(false);
   const [togglingJobId, setTogglingJobId] = useState<string | null>(null);
 
@@ -328,11 +354,13 @@ export function RecruiterDashboard({
     setEditingJobId(null);
     setForm(EMPTY_FORM);
     setRawJdText("");
+    setJdImportMeta(null);
     setFormOpen(true);
   };
 
   const openEditForm = (job: RecruiterJobItem) => {
     setEditingJobId(job.id);
+    setJdImportMeta(null);
     setForm({
       title: job.title,
       city: job.city,
@@ -377,15 +405,18 @@ export function RecruiterDashboard({
         new Set([...data.parsed.mustHaveSkills, ...data.parsed.niceToHaveSkills]),
       );
       const mappedLevel: RecruiterJobItem["level"] =
-        data.parsed.detectedLevel === "Senior"
-          ? "Senior"
-          : data.parsed.detectedLevel === "Lead"
-            ? "Lead"
-            : data.parsed.detectedLevel === "Junior" ||
-                data.parsed.detectedLevel === "Fresher" ||
-                data.parsed.detectedLevel === "Intern"
+        data.parsed.detectedLevel === "Intern"
+          ? "Intern"
+          : data.parsed.detectedLevel === "Fresher"
+            ? "Fresher"
+            : data.parsed.detectedLevel === "Junior"
               ? "Junior"
-              : "Mid-Senior";
+              : data.parsed.detectedLevel === "Senior"
+                ? "Senior"
+                : data.parsed.detectedLevel === "Lead"
+                  ? "Lead"
+                  : "Mid-Senior";
+      setJdImportMeta(null);
       setForm((prev) => ({
         ...prev,
         title: data.parsed!.roleTitle || prev.title,
@@ -401,9 +432,111 @@ export function RecruiterDashboard({
     }
   };
 
+  const handleUploadJdFile = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file || uploadingJdFile) return;
+
+    setUploadingJdFile(true);
+    setError(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("locale", locale);
+
+      const res = await fetch("/api/recruiter/parse-jd-file", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await res.json()) as {
+        parsed?: StrictParsedJobForm;
+        fileName?: string;
+        extractionNotice?: string | null;
+        error?: string;
+      };
+      if (!res.ok || !data.parsed) {
+        setError(
+          data.error ??
+            (isVi
+              ? "Không thể đọc tệp JD này."
+              : "Could not read this JD file."),
+        );
+        return;
+      }
+
+      const p = data.parsed;
+      // Strict no-hallucination: clear default placeholders and fill ONLY what exists in the file
+      setForm({
+        title: p.title ?? "",
+        city: p.city ?? "",
+        workMode: p.workMode ?? "",
+        level: p.level ?? "",
+        salaryMin: p.salaryMin !== null ? String(p.salaryMin) : "",
+        salaryMax: p.salaryMax !== null ? String(p.salaryMax) : "",
+        skillsText: p.skills.join(", "),
+        summary: p.summary ?? "",
+        description: p.description ?? "",
+        requirementsText: p.requirements.join("\n"),
+        benefitsText: p.benefits.join("\n"),
+      });
+      setJdImportMeta({
+        fileName: data.fileName ?? file.name,
+        mode: p.mode,
+        extractedFields: p.extractedFields,
+        missingFields: p.missingFields,
+        notice: data.extractionNotice ?? null,
+      });
+    } catch {
+      setError(
+        isVi
+          ? "Lỗi kết nối khi tải lên tệp JD."
+          : "Network error while uploading JD file.",
+      );
+    } finally {
+      setUploadingJdFile(false);
+      if (jdFileInputRef.current) {
+        jdFileInputRef.current.value = "";
+      }
+    }
+  };
+
+  const renderFieldStatusBadge = (field: JdFormFieldKey) => {
+    if (!jdImportMeta) return null;
+    if (jdImportMeta.extractedFields.includes(field)) {
+      return (
+        <span className="ml-1.5 inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+          {isVi ? "✓ Từ file" : "✓ From file"}
+        </span>
+      );
+    }
+    if (jdImportMeta.missingFields.includes(field)) {
+      return (
+        <span className="ml-1.5 inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+          {isVi ? "! Không có trong file" : "! Missing in file"}
+        </span>
+      );
+    }
+    return null;
+  };
+
   const handleSaveJob = async (event: React.FormEvent) => {
     event.preventDefault();
     if (savingJob) return;
+    if (
+      !form.city ||
+      !form.level ||
+      !form.workMode ||
+      form.salaryMin.trim() === "" ||
+      form.salaryMax.trim() === ""
+    ) {
+      setError(
+        isVi
+          ? "Vui lòng điền đầy đủ Thành phố, Cấp bậc, Hình thức làm việc và Mức lương (USD) trước khi lưu."
+          : "Please complete City, Level, Work Mode, and Salary Min/Max (USD) before saving.",
+      );
+      return;
+    }
     setSavingJob(true);
     setError(null);
 
@@ -884,12 +1017,94 @@ export function RecruiterDashboard({
                 </button>
               </div>
 
+              {/* Standardized .docx JD Template Download + PDF/DOCX Upload */}
+              <div className="rounded-xl border border-brand-200 bg-brand-50/60 p-4">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                  <div>
+                    <p className="inline-flex items-center gap-1.5 text-xs font-bold text-ink">
+                      <FileSpreadsheet className="h-4 w-4 text-brand-700" />
+                      <span>
+                        {isVi
+                          ? "Nhập tin nhanh bằng File JD (.docx / .pdf) — Không tự bịa thông tin"
+                          : "Import from JD File (.docx / .pdf) — Zero Hallucination"}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-body">
+                      {isVi
+                        ? "Tải mẫu .docx chuẩn để điền chính xác 100%, hoặc tải lên bất kỳ file JD .pdf/.docx có sẵn để AI đọc theo ngữ cảnh. Trường không có trong file sẽ để trống để bạn tự bổ sung."
+                        : "Download our standard .docx template for 100% deterministic import, or upload any existing .pdf/.docx JD for strict context extraction. Missing fields stay blank for you to edit."}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <a
+                      href="/api/recruiter/jd-template"
+                      download="CareerGap_JD_Template.docx"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-card px-3 py-2 text-xs font-bold text-brand-700 shadow-2xs transition-colors hover:bg-brand-100/70"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>
+                        {isVi ? "Tải mẫu JD chuẩn (.docx)" : "Download .docx Template"}
+                      </span>
+                    </a>
+                    <input
+                      ref={jdFileInputRef}
+                      type="file"
+                      accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                      onChange={handleUploadJdFile}
+                      className="hidden"
+                      aria-label={
+                        isVi ? "Tải lên tệp JD" : "Upload JD file"
+                      }
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingJdFile}
+                      onClick={() => jdFileInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-brand-800 disabled:opacity-60"
+                    >
+                      {uploadingJdFile ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {uploadingJdFile
+                          ? isVi
+                            ? "Đang đọc file JD..."
+                            : "Reading JD file..."
+                          : isVi
+                            ? "Tải lên file JD (.pdf / .docx)"
+                            : "Upload JD (.pdf / .docx)"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {jdImportMeta && (
+                  <div
+                    className={`mt-3 rounded-lg px-3 py-2 text-xs font-medium ring-1 ring-inset ${
+                      jdImportMeta.mode === "template"
+                        ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
+                        : "bg-amber-50 text-amber-900 ring-amber-200"
+                    }`}
+                  >
+                    {jdImportMeta.mode === "template"
+                      ? isVi
+                        ? `Đã đọc chính xác từ mẫu JD chuẩn (${jdImportMeta.fileName}): ${jdImportMeta.extractedFields.length} trường đã điền, ${jdImportMeta.missingFields.length} trường trống chưa có trong file.`
+                        : `Parsed deterministically from standard template (${jdImportMeta.fileName}): ${jdImportMeta.extractedFields.length} fields filled, ${jdImportMeta.missingFields.length} blank.`
+                      : isVi
+                        ? `AI đã đọc theo ngữ cảnh từ file tự do (${jdImportMeta.fileName}): ${jdImportMeta.extractedFields.length} trường đã trích xuất, ${jdImportMeta.missingFields.length} trường không có trong file. Có thể có sai sót nhỏ — vui lòng kiểm tra và chỉnh sửa trực tiếp bên dưới.`
+                        : `AI extracted from free-form file (${jdImportMeta.fileName}): ${jdImportMeta.extractedFields.length} fields extracted, ${jdImportMeta.missingFields.length} not found in file. Please review and edit directly below.`}
+                  </div>
+                )}
+              </div>
+
               {/* Quick AI JD Parse helper */}
               <div className="rounded-xl border border-line bg-surface p-3.5">
                 <label className="block text-xs font-bold text-ink">
                   {isVi
-                    ? "Dán nhanh JD để AI tự điền trường thông tin (tùy chọn)"
-                    : "Quick AI JD Auto-Fill (optional)"}
+                    ? "Hoặc dán nhanh văn bản JD để AI tự điền (tùy chọn)"
+                    : "Or paste raw JD text for Quick AI Auto-Fill (optional)"}
                 </label>
                 <div className="mt-2 flex flex-col gap-2 sm:flex-row">
                   <textarea
@@ -923,6 +1138,7 @@ export function RecruiterDashboard({
                 <div>
                   <label className="block text-xs font-bold text-body">
                     {isVi ? "Tiêu đề vị trí" : "Job Title"} *
+                    {renderFieldStatusBadge("title")}
                   </label>
                   <input
                     required
@@ -935,6 +1151,7 @@ export function RecruiterDashboard({
                 <div>
                   <label className="block text-xs font-bold text-body">
                     {isVi ? "Kỹ năng (cách nhau bằng dấu phẩy)" : "Skills (comma-separated)"} *
+                    {renderFieldStatusBadge("skills")}
                   </label>
                   <input
                     required
@@ -946,15 +1163,23 @@ export function RecruiterDashboard({
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-body">
-                    {isVi ? "Thành phố" : "City"}
+                    {isVi ? "Thành phố" : "City"} *
+                    {renderFieldStatusBadge("city")}
                   </label>
                   <select
+                    required
                     value={form.city}
                     onChange={(e) =>
-                      setForm({ ...form, city: e.target.value as RecruiterJobItem["city"] })
+                      setForm({
+                        ...form,
+                        city: e.target.value as JobFormState["city"],
+                      })
                     }
                     className="mt-1 h-10 w-full rounded-xl border border-line-strong bg-card px-3 text-sm text-ink"
                   >
+                    <option value="">
+                      {isVi ? "-- Chọn thành phố --" : "-- Select city --"}
+                    </option>
                     <option value="Ho Chi Minh">Ho Chi Minh</option>
                     <option value="Ha Noi">Ha Noi</option>
                     <option value="Da Nang">Da Nang</option>
@@ -964,15 +1189,25 @@ export function RecruiterDashboard({
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-xs font-bold text-body">
-                      {isVi ? "Cấp bậc" : "Level"}
+                      {isVi ? "Cấp bậc" : "Level"} *
+                      {renderFieldStatusBadge("level")}
                     </label>
                     <select
+                      required
                       value={form.level}
                       onChange={(e) =>
-                        setForm({ ...form, level: e.target.value as RecruiterJobItem["level"] })
+                        setForm({
+                          ...form,
+                          level: e.target.value as JobFormState["level"],
+                        })
                       }
                       className="mt-1 h-10 w-full rounded-xl border border-line-strong bg-card px-3 text-sm text-ink"
                     >
+                      <option value="">
+                        {isVi ? "-- Chọn cấp bậc --" : "-- Select level --"}
+                      </option>
+                      <option value="Intern">Intern</option>
+                      <option value="Fresher">Fresher</option>
                       <option value="Junior">Junior</option>
                       <option value="Mid-Senior">Mid-Senior</option>
                       <option value="Senior">Senior</option>
@@ -981,18 +1216,23 @@ export function RecruiterDashboard({
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-body">
-                      {isVi ? "Hình thức" : "Work Mode"}
+                      {isVi ? "Hình thức" : "Work Mode"} *
+                      {renderFieldStatusBadge("workMode")}
                     </label>
                     <select
+                      required
                       value={form.workMode}
                       onChange={(e) =>
                         setForm({
                           ...form,
-                          workMode: e.target.value as RecruiterJobItem["workMode"],
+                          workMode: e.target.value as JobFormState["workMode"],
                         })
                       }
                       className="mt-1 h-10 w-full rounded-xl border border-line-strong bg-card px-3 text-sm text-ink"
                     >
+                      <option value="">
+                        {isVi ? "-- Chọn hình thức --" : "-- Select mode --"}
+                      </option>
                       <option value="Hybrid">Hybrid</option>
                       <option value="At Office">At Office</option>
                       <option value="Remote">Remote</option>
@@ -1001,7 +1241,8 @@ export function RecruiterDashboard({
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-body">
-                    {isVi ? "Lương tối thiểu (USD)" : "Salary Min (USD)"}
+                    {isVi ? "Lương tối thiểu (USD)" : "Salary Min (USD)"} *
+                    {renderFieldStatusBadge("salaryMin")}
                   </label>
                   <input
                     type="number"
@@ -1009,12 +1250,14 @@ export function RecruiterDashboard({
                     required
                     value={form.salaryMin}
                     onChange={(e) => setForm({ ...form, salaryMin: e.target.value })}
+                    placeholder={isVi ? "Nhập số USD..." : "Enter USD..."}
                     className="mt-1 h-10 w-full rounded-xl border border-line-strong bg-card px-3 text-sm text-ink"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-body">
-                    {isVi ? "Lương tối đa (USD)" : "Salary Max (USD)"}
+                    {isVi ? "Lương tối đa (USD)" : "Salary Max (USD)"} *
+                    {renderFieldStatusBadge("salaryMax")}
                   </label>
                   <input
                     type="number"
@@ -1022,6 +1265,7 @@ export function RecruiterDashboard({
                     required
                     value={form.salaryMax}
                     onChange={(e) => setForm({ ...form, salaryMax: e.target.value })}
+                    placeholder={isVi ? "Nhập số USD..." : "Enter USD..."}
                     className="mt-1 h-10 w-full rounded-xl border border-line-strong bg-card px-3 text-sm text-ink"
                   />
                 </div>
@@ -1030,6 +1274,7 @@ export function RecruiterDashboard({
               <div>
                 <label className="block text-xs font-bold text-body">
                   {isVi ? "Tóm tắt ngắn" : "Summary"} *
+                  {renderFieldStatusBadge("summary")}
                 </label>
                 <input
                   required
@@ -1043,6 +1288,7 @@ export function RecruiterDashboard({
               <div>
                 <label className="block text-xs font-bold text-body">
                   {isVi ? "Mô tả chi tiết" : "Description"} *
+                  {renderFieldStatusBadge("description")}
                 </label>
                 <textarea
                   required
@@ -1060,6 +1306,7 @@ export function RecruiterDashboard({
                     {isVi
                       ? "Yêu cầu công việc (mỗi dòng 1 ý)"
                       : "Job Requirements (one per line)"}
+                    {renderFieldStatusBadge("requirements")}
                   </label>
                   <textarea
                     rows={3}
@@ -1080,6 +1327,7 @@ export function RecruiterDashboard({
                     {isVi
                       ? "Quyền lợi & Phúc lợi (mỗi dòng 1 ý)"
                       : "Benefits & Perks (one per line)"}
+                    {renderFieldStatusBadge("benefits")}
                   </label>
                   <textarea
                     rows={3}

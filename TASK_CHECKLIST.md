@@ -85,7 +85,7 @@
     - `npm run typecheck` thoát mã `0`.
     - `npx vitest run tests/jd-template-and-strict-parser.test.ts` PASS toàn bộ (round-trip file mẫu `.docx` có trường trống giữ `null`, file tự do thiếu lương/thành phố không bịa số, từ chối file giả mạo/quá 5 MB).
 
-- [ ] **Task 3.3: Tích hợp tải mẫu `.docx`, upload JD (PDF/DOCX) & badge trạng thái trường trên `RecruiterDashboard.tsx`**
+- [x] **Task 3.3: Tích hợp tải mẫu `.docx`, upload JD (PDF/DOCX), badge trạng thái trường & đủ 6 cấp bậc (`Intern`–`Lead`) trên `RecruiterDashboard.tsx`**
   - **Mục tiêu:** Thêm 2 nút **"Tải mẫu JD chuẩn (.docx)"** và **"Tải lên file JD (.pdf / .docx)"** vào form `Post New Job`; khi nạp từ file, xóa sạch giá trị mặc định cũ (`1500`–`2800`, `Mid-Senior`, `Ho Chi Minh`...), gắn badge xanh (*Đã trích xuất từ file*) và badge vàng (*Không có trong file — vui lòng tự nhập*), cho phép HR chỉnh sửa trực tiếp từng trường trước khi lưu.
   - **File/Module tác động:**
     - `src/components/RecruiterDashboard.tsx`
@@ -114,7 +114,7 @@
     - Upload CV #3 (*Nguyễn Đức Anh*) cho ra đúng số năm kinh nghiệm đã gộp trùng lặp (`overlappedMonths > 0`).
     - Nội dung 5 CV đã qua rà soát `/humanizer` (không có khuôn mẫu AI rập khuôn).
 
-- [ ] **Task 4.2: Làm mới dữ liệu việc làm & ứng viên mẫu tự nhiên trong `prisma/seed.ts`**
+- [ ] **Task 4.2: Làm mới dữ liệu việc làm (bổ sung tin mẫu `Intern` & `Fresher`) & ứng viên mẫu tự nhiên trong `prisma/seed.ts`**
   - **Mục tiêu:** Nâng cấp văn phong mô tả, yêu cầu, quyền lợi các tin tuyển dụng IT và hồ sơ ứng viên mẫu trong `prisma/seed.ts` cho tự nhiên như thị trường tuyển dụng IT Việt Nam thực tế, giữ nguyên toàn bộ slug/ID và email tài khoản demo (`demo@careergapai.vn`, `recruiter@careergapai.vn`, `admin@careergapai.vn`, `quan.tran@sample.vn`...) để không phá vỡ bất kỳ test cũ nào.
   - **File/Module tác động:**
     - `prisma/seed.ts`
