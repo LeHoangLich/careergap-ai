@@ -112,7 +112,7 @@
 
 ## Giai đoạn 4: Nâng cấp dữ liệu mẫu thực tế từ TopCV & 5 CV IT tự nhiên bằng `/humanizer` (Ý #3)
 
-- [ ] **Task 4.1: Khảo sát TopCV bằng `/chrome-devtools` & Biên soạn 5 CV IT tự nhiên bằng `/humanizer` + Xuất 5 file `.docx`**
+- [x] **Task 4.1: Khảo sát TopCV bằng `/chrome-devtools` & Biên soạn 5 CV IT tự nhiên bằng `/humanizer` + Xuất 5 file `.docx`**
   - **Mục tiêu:**
     - Dùng `/chrome-devtools` khảo sát cấu trúc, văn phong, dải lương thực tế trên `https://www.topcv.vn/viec-lam` (không sao chép nguyên văn bản quyền).
     - Dùng `/humanizer` viết 5 CV IT Việt Nam theo 5 ngữ cảnh thực tế: (1) Sinh viên năm cuối/Fresher Full-Stack, (2) Junior Frontend 1.5 năm, (3) Mid Backend làm song song 2 công ty (để demo Ý #4), (4) Senior Full-Stack/Tech Lead, (5) Người chuyển ngành từ QA/BA sang AI & Data.
