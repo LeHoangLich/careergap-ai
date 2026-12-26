@@ -182,7 +182,7 @@ describe("parseCvProfile (LLM & fallback)", () => {
           {
             role: "Platform Engineer",
             company: "CloudInc",
-            period: "2020 - Present",
+            period: "",
             highlights: ["Managed EKS clusters"],
           },
         ],

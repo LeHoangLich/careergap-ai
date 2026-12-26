@@ -9,18 +9,25 @@ import {
   extractClientIp,
 } from "@/lib/rate-limit";
 import { formatCitySlug, formatSeoQuery } from "@/lib/seo-query";
+import { isValidJobCity, normalizeVietnamCity } from "@/lib/vietnam-cities";
 
 export const dynamic = "force-dynamic";
 
 const createJobSchema = z
   .object({
     title: z.string().trim().min(3, "Job title must be at least 3 characters.").max(120),
-    city: z.enum(["Ho Chi Minh", "Ha Noi", "Da Nang", "Remote"]),
+    city: z
+      .string()
+      .trim()
+      .transform((val) => normalizeVietnamCity(val, { allowRemote: true }) ?? val)
+      .refine((val) => isValidJobCity(val), {
+        message: "Please select a valid Vietnam province/city.",
+      }),
     workMode: z.enum(["At Office", "Hybrid", "Remote"]).default("Hybrid"),
     salaryMin: z.number().int().min(0),
     salaryMax: z.number().int().min(0),
     currency: z.string().trim().min(1).max(10).default("USD"),
-    level: z.enum(["Junior", "Mid-Senior", "Senior", "Lead"]),
+    level: z.enum(["Intern", "Fresher", "Junior", "Mid-Senior", "Senior", "Lead"]),
     skills: z.array(z.string().trim().min(1)).min(1, "At least one skill is required.").max(20),
     summary: z.string().trim().min(10, "Summary must be at least 10 characters.").max(600),
     description: z.string().trim().min(20, "Description must be at least 20 characters.").max(10000),

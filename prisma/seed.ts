@@ -26,12 +26,12 @@ interface JobSeed {
   slug: string;
   title: string;
   companySlug: string;
-  city: "Ho Chi Minh" | "Ha Noi" | "Da Nang" | "Remote";
+  city: string;
   workMode: "At Office" | "Hybrid" | "Remote";
   salaryMin: number;
   salaryMax: number;
   currency: string;
-  level: "Junior" | "Mid-Senior" | "Senior" | "Lead";
+  level: "Intern" | "Fresher" | "Junior" | "Mid-Senior" | "Senior" | "Lead";
   skills: string[];
   summary: string;
   description: string;
@@ -589,6 +589,114 @@ const JOBS: JobSeed[] = [
       "Hybrid work arrangement in Ho Chi Minh City",
       "Annual learning and conference budget",
       "Comprehensive health insurance",
+    ],
+    isHot: false,
+  },
+  {
+    slug: "intern-backend-nodejs-fpt",
+    title: "Backend Node.js Developer Intern",
+    companySlug: "fpt-ai-cloud",
+    city: "Ho Chi Minh",
+    workMode: "Hybrid",
+    salaryMin: 250,
+    salaryMax: 450,
+    currency: "USD",
+    level: "Intern",
+    skills: ["JavaScript", "TypeScript", "Node.js", "PostgreSQL", "Git"],
+    summary:
+      "3 to 6 month paid internship for IT students building internal REST APIs with Node.js and PostgreSQL under a Senior mentor.",
+    description:
+      "Join our web engineering squad in Ho Chi Minh City to help build internal admin APIs, write SQL queries, fix small bugs, and learn Git pull request workflows. Students who perform well are considered for full-time Fresher offers.",
+    requirements: [
+      "3rd or 4th-year student in Computer Science, Software Engineering, or IT",
+      "Basic working knowledge of JavaScript or TypeScript and SQL",
+      "Available at least 4 half-days per week (internship stamp supported)",
+    ],
+    benefits: [
+      "Monthly internship allowance (250 - 450 USD) and free parking",
+      "1-on-1 code review from a Senior Backend Engineer",
+      "Official internship confirmation stamp and full-time conversion path",
+    ],
+    isHot: false,
+  },
+  {
+    slug: "intern-ai-data-naver",
+    title: "AI & Data Engineering Intern (Python / SQL)",
+    companySlug: "naver-vietnam",
+    city: "Ha Noi",
+    workMode: "Hybrid",
+    salaryMin: 300,
+    salaryMax: 500,
+    currency: "USD",
+    level: "Intern",
+    skills: ["Python", "SQL", "AI", "PostgreSQL", "Linux"],
+    summary:
+      "Paid internship in Ha Noi cleaning datasets, writing Python automation scripts, and testing LLM prompt pipelines.",
+    description:
+      "Work alongside our data and AI engineers on real text classification and evaluation datasets. You will write Python scripts to preprocess data, query PostgreSQL metrics, and document experiment results.",
+    requirements: [
+      "Final-year student in Data Science, AI, or Information Systems",
+      "Comfortable writing Python scripts and basic SQL joins",
+      "Curious about applied AI/LLM workflows and willing to read English docs",
+    ],
+    benefits: [
+      "Monthly allowance plus lunch support at our Ha Noi office",
+      "Access to GPU sandbox environment and weekly engineering talks",
+      "Direct evaluation for Fresher AI/Data Engineer roles after 3 months",
+    ],
+    isHot: true,
+  },
+  {
+    slug: "fresher-fullstack-react-node-grab",
+    title: "Fresher Full-Stack Web Developer (React & Node.js)",
+    companySlug: "grab-vietnam",
+    city: "Ho Chi Minh",
+    workMode: "Hybrid",
+    salaryMin: 550,
+    salaryMax: 850,
+    currency: "USD",
+    level: "Fresher",
+    skills: ["TypeScript", "React", "Next.js", "Node.js", "PostgreSQL", "Git"],
+    summary:
+      "Fresher role for fresh graduates building internal merchant web tools with React, TypeScript, and Node.js.",
+    description:
+      "You will implement responsive screens from Figma, connect frontend views to Node.js REST APIs, write unit tests for key flows, and join weekly sprint planning with product designers and QA engineers.",
+    requirements: [
+      "Fresh IT graduate or under 1 year of web development experience",
+      "Completed at least one capstone or personal web project using React and SQL",
+      "Solid grasp of JavaScript, TypeScript, REST APIs, and Git branching",
+    ],
+    benefits: [
+      "13th-month salary and bi-annual performance review",
+      "Structured 3-month Fresher onboarding with assigned mentor",
+      "Hybrid 3 days/week in Ho Chi Minh City and health insurance",
+    ],
+    isHot: true,
+  },
+  {
+    slug: "fresher-frontend-react-cantho-fpt",
+    title: "Fresher Frontend Developer (React / TypeScript)",
+    companySlug: "fpt-ai-cloud",
+    city: "Can Tho",
+    workMode: "At Office",
+    salaryMin: 500,
+    salaryMax: 800,
+    currency: "USD",
+    level: "Fresher",
+    skills: ["React", "TypeScript", "JavaScript", "REST API", "Git"],
+    summary:
+      "Build responsive web dashboards for enterprise clients at our Can Tho engineering campus using React and TypeScript.",
+    description:
+      "Collaborate with Backend and QA teammates in Can Tho to turn UI designs into clean React components, handle form validation and table filters, and fix cross-browser display bugs.",
+    requirements: [
+      "Graduate in IT or Computer Science (0 - 1 year of experience)",
+      "Hands-on practice with React, HTML/CSS, and TypeScript in school or side projects",
+      "Clear communication and willingness to learn from code reviews",
+    ],
+    benefits: [
+      "Full social insurance, 13th-month bonus, and annual company trip",
+      "Work at FPT Can Tho campus (Monday - Friday, no OT)",
+      "Sponsored English and frontend certification courses",
     ],
     isHot: false,
   },

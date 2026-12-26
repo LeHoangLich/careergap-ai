@@ -2,29 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import {
-  ArrowRight,
-  DollarSign,
   Filter,
-  Flame,
-  Laptop,
-  MapPin,
   RotateCcw,
   SearchX,
   Sparkles,
   X,
 } from "lucide-react";
+import { CvJobMatcher } from "@/components/CvJobMatcher";
 import { HeroSearch } from "@/components/HeroSearch";
 import { prisma } from "@/lib/db";
 import { dictionary, LOCALE_COOKIE, parseLocaleCookie } from "@/lib/i18n";
 import {
   buildJobsBoardHref,
   filterSerializedJobs,
-  formatSalaryRange,
   LEVEL_OPTIONS,
   pickSearchParam,
   serializeJobRecord,
 } from "@/lib/job-filters";
-import { buildJobSearchUrl, formatCitySlug } from "@/lib/seo-query";
+import { formatCitySlug } from "@/lib/seo-query";
 import { normalizeCityOption } from "@/lib/ui-helpers";
 
 export const dynamic = "force-dynamic";
@@ -244,121 +239,31 @@ export default async function ItJobsPage({ searchParams }: ItJobsPageProps) {
             </div>
           </div>
         ) : (
-          <div className="mt-6 space-y-4">
-            {filteredJobs.map((job) => (
-              <article
-                key={job.id}
-                className="group rounded-2xl border border-line bg-card p-5 shadow-2xs transition-all hover:border-brand-700/40 hover:shadow-md sm:p-6"
-              >
-                <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
-                  {/* Left & Main Details */}
-                  <div className="flex min-w-0 flex-1 items-start gap-4">
-                    <div
-                      style={{ backgroundColor: job.company.logoColor }}
-                      className="flex h-13 w-13 shrink-0 items-center justify-center rounded-xl text-base font-bold text-white shadow-xs"
-                    >
-                      {job.company.logoText}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {job.isHot && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-danger-soft px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-danger-ink ring-1 ring-inset ring-danger/20">
-                            <Flame className="h-3 w-3 fill-danger text-danger" />
-                            HOT
-                          </span>
-                        )}
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                            job.level === "Lead"
-                              ? "bg-brand-700 text-white"
-                              : job.level === "Senior"
-                                ? "bg-brand-200 text-brand-900"
-                                : job.level === "Mid-Senior"
-                                  ? "bg-brand-100 text-brand-900"
-                                  : "bg-brand-50 text-brand-900"
-                          }`}
-                        >
-                          {job.level}
-                        </span>
-                        <span className="text-xs font-medium text-muted">
-                          {job.company.industry}
-                        </span>
-                      </div>
-
-                      <h2 className="mt-1.5 text-lg font-bold text-ink transition-colors group-hover:text-brand-700 sm:text-xl">
-                        <Link href={`/it-jobs/${job.slug}`}>{job.title}</Link>
-                      </h2>
-
-                      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-body sm:text-sm">
-                        <Link
-                          href={`/companies#${job.company.slug}`}
-                          className="font-semibold text-ink hover:text-brand-700 hover:underline"
-                        >
-                          {job.company.name}
-                        </Link>
-                        <span className="inline-flex items-center gap-1 font-bold text-success">
-                          <DollarSign className="h-4 w-4 text-success" />
-                          {formatSalaryRange(
-                            job.salaryMin,
-                            job.salaryMax,
-                            job.currency,
-                          )}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Laptop className="h-3.5 w-3.5 text-brand-700" />
-                          {job.workMode}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-muted">
-                          <MapPin className="h-3.5 w-3.5 text-muted" />
-                          {job.city}
-                        </span>
-                      </div>
-
-                      <p className="mt-3 text-sm leading-relaxed text-body">
-                        {job.summary}
-                      </p>
-
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {job.skills.map((skill) => (
-                          <Link
-                            key={`${job.id}-${skill}`}
-                            href={buildJobSearchUrl({
-                              query: skill,
-                              city: citySlug || undefined,
-                              searchBySkill: true,
-                            })}
-                            className="rounded-lg border border-line bg-chip px-2.5 py-1 text-xs font-semibold text-ink-2 transition-colors hover:border-brand-700/40 hover:bg-brand-50 hover:text-brand-700"
-                          >
-                            {skill}
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right Actions */}
-                  <div className="flex shrink-0 flex-row items-center gap-2.5 border-t border-line pt-4 lg:w-52 lg:flex-col lg:items-stretch lg:border-t-0 lg:pt-0">
-                    <Link
-                      href={`/career-gap?job=${encodeURIComponent(job.slug)}`}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-800 sm:text-sm lg:flex-none"
-                    >
-                      <Sparkles className="h-4 w-4 shrink-0 text-white" />
-                      <span>{t.sections.analyzeGapCta}</span>
-                    </Link>
-
-                    <Link
-                      href={`/it-jobs/${job.slug}`}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-card px-4 py-2.5 text-xs font-semibold text-ink transition-colors hover:bg-brand-50 sm:text-sm lg:flex-none"
-                    >
-                      <span>{isVi ? "Xem chi tiết" : "View Details"}</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
+          <CvJobMatcher
+            jobs={filteredJobs.map((job) => ({
+              id: job.id,
+              slug: job.slug,
+              title: job.title,
+              city: job.city,
+              workMode: job.workMode,
+              level: job.level,
+              salaryMin: job.salaryMin,
+              salaryMax: job.salaryMax,
+              currency: job.currency,
+              summary: job.summary,
+              skills: job.skills,
+              isHot: job.isHot,
+              company: {
+                slug: job.company.slug,
+                name: job.company.name,
+                logoText: job.company.logoText,
+                logoColor: job.company.logoColor,
+                industry: job.company.industry,
+              },
+            }))}
+            citySlug={citySlug}
+            analyzeGapCta={t.sections.analyzeGapCta}
+          />
         )}
       </div>
     </div>
