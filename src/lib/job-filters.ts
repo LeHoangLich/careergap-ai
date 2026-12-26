@@ -5,6 +5,8 @@ import { formatCitySlug, formatSeoQuery } from "@/lib/seo-query";
 
 export const LEVEL_OPTIONS = [
   "All",
+  "Intern",
+  "Fresher",
   "Junior",
   "Mid-Senior",
   "Senior",
