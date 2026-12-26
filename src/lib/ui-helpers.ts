@@ -1,15 +1,17 @@
 import { HIDE_BANNER_COOKIE, LOCALE_COOKIE, type Locale } from "@/lib/i18n";
 import { formatSeoQuery } from "@/lib/seo-query";
+import {
+  normalizeVietnamCity,
+  VIETNAM_CITY_VALUES,
+} from "@/lib/vietnam-cities";
 
 export const CITY_OPTIONS = [
   "All Cities",
-  "Ho Chi Minh",
-  "Ha Noi",
-  "Da Nang",
+  ...VIETNAM_CITY_VALUES,
   "Remote",
 ] as const;
 
-export type CityOption = (typeof CITY_OPTIONS)[number];
+export type CityOption = string;
 
 export const TRENDING_TAGS = [
   "AI",
@@ -114,28 +116,13 @@ export function normalizeCityOption(rawCity?: string | null): CityOption {
     return "All Cities";
   }
 
-  const slug = rawCity
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-+|-+$/g, "");
-
-  switch (slug) {
-    case "ho-chi-minh":
-    case "hcm":
-      return "Ho Chi Minh";
-    case "ha-noi":
-    case "hanoi":
-      return "Ha Noi";
-    case "da-nang":
-    case "danang":
-      return "Da Nang";
-    case "remote":
-      return "Remote";
-    default:
-      return "All Cities";
+  const trimmed = rawCity.trim().toLowerCase();
+  if (!trimmed || trimmed === "all" || trimmed === "all cities" || trimmed === "all-cities") {
+    return "All Cities";
   }
+
+  const normalized = normalizeVietnamCity(rawCity, { allowRemote: true });
+  return normalized ?? "All Cities";
 }
 
 export function filterPopularTags(

@@ -4,11 +4,19 @@ import { requireRecruiter } from "@/lib/auth-cookie";
 import { parseJsonArray, prisma } from "@/lib/db";
 import { assessJobModerationRisk } from "@/lib/job-moderation";
 import { formatCitySlug, formatSeoQuery } from "@/lib/seo-query";
+import { isValidJobCity, normalizeVietnamCity } from "@/lib/vietnam-cities";
 
 const patchJobSchema = z
   .object({
     title: z.string().trim().min(3).max(120).optional(),
-    city: z.enum(["Ho Chi Minh", "Ha Noi", "Da Nang", "Remote"]).optional(),
+    city: z
+      .string()
+      .trim()
+      .transform((val) => normalizeVietnamCity(val, { allowRemote: true }) ?? val)
+      .refine((val) => isValidJobCity(val), {
+        message: "Please select a valid Vietnam province/city.",
+      })
+      .optional(),
     workMode: z.enum(["At Office", "Hybrid", "Remote"]).optional(),
     salaryMin: z.number().int().min(0).optional(),
     salaryMax: z.number().int().min(0).optional(),

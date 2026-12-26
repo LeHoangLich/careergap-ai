@@ -20,6 +20,7 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
+import { CityCombobox } from "@/components/CityCombobox";
 import { useLanguage } from "@/components/LanguageProvider";
 import type { JdFormFieldKey, StrictParsedJobForm } from "@/lib/jd-parser";
 import { formatDisplayDate, formatSalaryRange } from "@/lib/job-filters";
@@ -29,7 +30,7 @@ export interface RecruiterJobItem {
   slug: string;
   title: string;
   companyId: string;
-  city: "Ho Chi Minh" | "Ha Noi" | "Da Nang" | "Remote";
+  city: string;
   workMode: "At Office" | "Hybrid" | "Remote";
   salaryMin: number;
   salaryMax: number;
@@ -1163,28 +1164,20 @@ export function RecruiterDashboard({
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-body">
-                    {isVi ? "Thành phố" : "City"} *
+                    {isVi ? "Tỉnh / Thành phố" : "Province / City"} *
                     {renderFieldStatusBadge("city")}
                   </label>
-                  <select
-                    required
+                  <CityCombobox
                     value={form.city}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        city: e.target.value as JobFormState["city"],
-                      })
+                    onChange={(next) => setForm({ ...form, city: next })}
+                    locale={locale}
+                    variant="form"
+                    placeholder={
+                      isVi
+                        ? "-- Chọn trong 63 tỉnh / thành phố --"
+                        : "-- Select from 63 provinces / cities --"
                     }
-                    className="mt-1 h-10 w-full rounded-xl border border-line-strong bg-card px-3 text-sm text-ink"
-                  >
-                    <option value="">
-                      {isVi ? "-- Chọn thành phố --" : "-- Select city --"}
-                    </option>
-                    <option value="Ho Chi Minh">Ho Chi Minh</option>
-                    <option value="Ha Noi">Ha Noi</option>
-                    <option value="Da Nang">Da Nang</option>
-                    <option value="Remote">Remote</option>
-                  </select>
+                  />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>

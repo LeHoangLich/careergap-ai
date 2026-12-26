@@ -94,6 +94,20 @@
     - `npm run typecheck` thoát mã `0`.
     - Test tay trên `/recruiter`: tải mẫu `.docx` → xóa trống 2 trường → upload lại → xác nhận 2 trường đó trống hoàn toàn + có badge vàng; thử file JD tự do → chỉnh sửa trực tiếp và bấm **Lưu tin tuyển dụng** thành công.
 
+- [x] **Task 3.4: Chuẩn hóa 63 tỉnh/thành phố Việt Nam, `CityCombobox` có tìm kiếm & tách bạch bộ lọc `Remote`**
+  - **Mục tiêu:** Gom danh sách 63 tỉnh/thành phố Việt Nam về 1 nguồn chân lý duy nhất (`src/lib/vietnam-cities.ts`, ghim TP.HCM/Hà Nội/Đà Nẵng lên đầu, hiển thị tiếng Việt có dấu khi chọn `VI`), tạo `CityCombobox.tsx` có ô tìm kiếm cho `RecruiterDashboard` và `HeroSearch`, tách bạch `City` và `Work Mode`, và nâng cấp `filterSerializedJobs()` để lọc `city=remote` khớp cả `workMode === "Remote"` lẫn `citySlug === "remote"`.
+  - **File/Module tác động:**
+    - `src/lib/vietnam-cities.ts` (mới)
+    - `src/components/CityCombobox.tsx` (mới)
+    - `src/lib/ui-helpers.ts`, `src/lib/job-filters.ts`, `src/lib/jd-parser.ts`, `src/lib/jd-template-docx.ts`
+    - `src/app/api/recruiter/jobs/route.ts`, `src/app/api/recruiter/jobs/[id]/route.ts`
+    - `src/components/HeroSearch.tsx`, `src/components/RecruiterDashboard.tsx`
+    - `tests/vietnam-cities.test.ts` (mới)
+  - **Phụ thuộc:** Task 3.3.
+  - **Cách kiểm chứng (DoD):**
+    - `npm run typecheck` thoát mã `0`.
+    - `npx vitest run tests/vietnam-cities.test.ts tests/jd-template-and-strict-parser.test.ts tests/recruiter-jobs.test.ts` PASS 100%.
+
 ---
 
 ## Giai đoạn 4: Nâng cấp dữ liệu mẫu thực tế từ TopCV & 5 CV IT tự nhiên bằng `/humanizer` (Ý #3)

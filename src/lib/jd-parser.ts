@@ -12,6 +12,7 @@ import {
   wrapUntrustedContent,
 } from "@/lib/llm-client";
 import { type CareerLevel, normalizeCareerLevel } from "@/lib/rubric";
+import { normalizeVietnamCity } from "@/lib/vietnam-cities";
 
 export interface ParsedJobDescription {
   roleTitle: string;
@@ -325,7 +326,7 @@ export async function parseJobDescription(
 // Strict 2-Mode JD File Parser (Template Deterministic + Free-form AI Strict)
 // ---------------------------------------------------------------------------
 
-export type StrictJobCity = "Ho Chi Minh" | "Ha Noi" | "Da Nang" | "Remote";
+export type StrictJobCity = string;
 export type StrictJobWorkMode = "At Office" | "Hybrid" | "Remote";
 export type StrictJobFormLevel =
   | "Intern"
@@ -384,28 +385,7 @@ export interface StrictParsedJobForm {
 }
 
 function normalizeStrictCity(raw?: string | null): StrictJobCity | null {
-  if (!raw) return null;
-  const s = raw.trim().toLowerCase();
-  if (!s) return null;
-  if (
-    s.includes("ho chi minh") ||
-    s.includes("hồ chí minh") ||
-    s.includes("hcm") ||
-    s.includes("saigon") ||
-    s.includes("sài gòn")
-  ) {
-    return "Ho Chi Minh";
-  }
-  if (s.includes("ha noi") || s.includes("hà nội") || /\bhn\b/.test(s)) {
-    return "Ha Noi";
-  }
-  if (s.includes("da nang") || s.includes("đà nẵng") || /\bdn\b/.test(s)) {
-    return "Da Nang";
-  }
-  if (s.includes("remote") || s.includes("từ xa")) {
-    return "Remote";
-  }
-  return null;
+  return normalizeVietnamCity(raw, { allowRemote: false });
 }
 
 function normalizeStrictWorkMode(
@@ -861,7 +841,7 @@ export async function parseFreeformJdStrict(
     "- Do NOT invent city, workMode, level, benefits, or requirements if not stated.",
     `- Keep extracted text faithful to the document's language (or concise ${localeLabel} for summary only when a summary/overview exists in the text).`,
     "Field constraints:",
-    "- city: one of 'Ho Chi Minh', 'Ha Noi', 'Da Nang', 'Remote', or null.",
+    "- city: canonical Vietnam province/city name (e.g. 'Ho Chi Minh', 'Ha Noi', 'Da Nang', 'Can Tho', 'Binh Duong', 'Hai Phong'...) if explicitly mentioned, otherwise null (do NOT put 'Remote' in city; put Remote in workMode).",
     "- workMode: one of 'At Office', 'Hybrid', 'Remote', or null.",
     "- level: one of 'Intern', 'Fresher', 'Junior', 'Mid-Senior', 'Senior', 'Lead', or null.",
     "- salaryMin / salaryMax: integer USD values ONLY if explicitly stated in USD, otherwise null.",
