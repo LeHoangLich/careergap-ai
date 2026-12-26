@@ -128,7 +128,7 @@
     - Upload CV #3 (*Nguyễn Đức Anh*) cho ra đúng số năm kinh nghiệm đã gộp trùng lặp (`overlappedMonths > 0`).
     - Nội dung 5 CV đã qua rà soát `/humanizer` (không có khuôn mẫu AI rập khuôn).
 
-- [ ] **Task 4.2: Làm mới dữ liệu việc làm (bổ sung tin mẫu `Intern` & `Fresher`) & ứng viên mẫu tự nhiên trong `prisma/seed.ts`**
+- [x] **Task 4.2: Làm mới dữ liệu việc làm (bổ sung tin mẫu `Intern` & `Fresher`) & ứng viên mẫu tự nhiên trong `prisma/seed.ts`**
   - **Mục tiêu:** Nâng cấp văn phong mô tả, yêu cầu, quyền lợi các tin tuyển dụng IT và hồ sơ ứng viên mẫu trong `prisma/seed.ts` cho tự nhiên như thị trường tuyển dụng IT Việt Nam thực tế, giữ nguyên toàn bộ slug/ID và email tài khoản demo (`demo@careergapai.vn`, `recruiter@careergapai.vn`, `admin@careergapai.vn`, `quan.tran@sample.vn`...) để không phá vỡ bất kỳ test cũ nào.
   - **File/Module tác động:**
     - `prisma/seed.ts`

@@ -88,20 +88,46 @@ const SAMPLE_BATCH_CVS = [
   {
     candidateName: "Tran Minh Quan",
     candidateEmail: "quan.tran@sample.vn",
-    cvText:
-      "Senior Full-Stack Engineer with 5 years experience in TypeScript, React, Next.js, Node.js, PostgreSQL, Docker, and CI/CD pipelines. Led microservices migration and automated testing.",
+    cvText: `TRAN MINH QUAN
+Ho Chi Minh City | quan.tran@sample.vn
+
+WORK EXPERIENCE
+Senior Full-Stack Engineer | VietPay Solutions (03/2021 - Present)
+- Built merchant billing portals in TypeScript, React, and Next.js serving 40+ enterprise accounts.
+- Maintained Node.js APIs backed by PostgreSQL, optimized slow reporting queries, and packaged deployments with Docker and GitHub Actions CI/CD.
+- Reviewed pull requests daily and mentored 2 Junior developers.
+
+SKILLS
+TypeScript, React, Next.js, Node.js, PostgreSQL, SQL, Docker, CI/CD, Git.`,
   },
   {
     candidateName: "Le Thi Mai",
     candidateEmail: "mai.le@sample.vn",
-    cvText:
-      "Frontend Developer with 2 years experience in React, JavaScript, Tailwind CSS, and Git. Built responsive web dashboards and integrated REST APIs.",
+    cvText: `LE THI MAI
+Da Nang | mai.le@sample.vn
+
+WORK EXPERIENCE
+Frontend Developer | Han River Software (06/2023 - 12/2024)
+- Turned Figma screens into React and Tailwind CSS dashboards for Japanese retail clients.
+- Handled multi-step form validation, table pagination, and REST API integration.
+- Fixed mobile Safari layout bugs and practiced Git flow with a 5-person squad.
+
+SKILLS
+React, JavaScript, TypeScript, Tailwind CSS, HTML, CSS, REST API, Git.`,
   },
   {
     candidateName: "Pham Van Duc",
     candidateEmail: "duc.pham@sample.vn",
-    cvText:
-      "Manual QA Tester with 3 years experience in test plans, Jira, Postman API testing, and basic SQL queries.",
+    cvText: `PHAM VAN DUC
+Ha Noi | duc.pham@sample.vn
+
+WORK EXPERIENCE
+QA / Manual Tester | An Binh Software (02/2022 - 12/2024)
+- Wrote functional test plans and regression checklists in Jira for e-commerce web releases.
+- Tested REST APIs with Postman and ran basic SQL queries to verify nightly order sync jobs.
+
+SKILLS
+Tester, SQL, REST API, Postman, Jira.`,
   },
 ];
 
