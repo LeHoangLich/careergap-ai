@@ -142,7 +142,7 @@
 
 ## Giai đoạn 5: Kiểm thử toàn hệ thống, Cập nhật Hướng dẫn Demo & Đóng gói Bàn giao
 
-- [ ] **Task 5.1: Chạy kiểm thử toàn diện (Typecheck, Vitest, Production Build) & Cập nhật `TESTING_AND_DEMO_GUIDE.md`**
+- [x] **Task 5.1: Chạy kiểm thử toàn diện (Typecheck, Vitest, Production Build) & Cập nhật `TESTING_AND_DEMO_GUIDE.md`**
   - **Mục tiêu:** Xác minh toàn bộ hệ thống không lỗi biên dịch, 100% test tự động PASS (cả cũ lẫn mới), build production thành công, và cập nhật kịch bản kiểm thử/demo cho 4 tính năng mới trong `TESTING_AND_DEMO_GUIDE.md`.
   - **File/Module tác động:**
     - `TESTING_AND_DEMO_GUIDE.md`

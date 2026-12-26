@@ -127,6 +127,8 @@ describe("URL, salary, searchParam, and expertise helpers", () => {
   it("builds clean /it-jobs filter URLs preserving special-character queries", () => {
     expect(LEVEL_OPTIONS).toEqual([
       "All",
+      "Intern",
+      "Fresher",
       "Junior",
       "Mid-Senior",
       "Senior",
