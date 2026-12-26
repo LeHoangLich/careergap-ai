@@ -1911,8 +1911,32 @@ export function CareerGapStudio({
                         {parsedCv.totalYearsExperience}
                       </span>
                       <span className="text-xs text-body">
-                        {isVi ? "năm kinh nghiệm" : "years exp"}
+                        {isVi ? "năm thực tế" : "actual years"}
                       </span>
+                      {parsedCv.experienceBreakdown &&
+                        parsedCv.experienceBreakdown.overlappedMonths > 0 && (
+                          <span
+                            title={parsedCv.experienceBreakdown.intervals
+                              .map((iv) => `${iv.label}: ${iv.startYm} → ${iv.endYm}`)
+                              .join(" | ")}
+                            className="inline-flex items-center rounded-full bg-warning-soft px-2.5 py-0.5 text-[11px] font-semibold text-warning-ink ring-1 ring-inset ring-warning/25"
+                          >
+                            {isVi
+                              ? `Đã loại trừ ${parsedCv.experienceBreakdown.overlappedMonths} tháng làm song song (tổng cộng dồn ${parsedCv.experienceBreakdown.rawSumYears} năm)`
+                              : `Excluded ${parsedCv.experienceBreakdown.overlappedMonths} overlapping months (raw sum ${parsedCv.experienceBreakdown.rawSumYears} yrs)`}
+                          </span>
+                        )}
+                      {parsedCv.experienceBreakdown &&
+                        parsedCv.experienceBreakdown.overlappedMonths === 0 &&
+                        parsedCv.experienceBreakdown.calculationMethod ===
+                          "interval_merge" &&
+                        parsedCv.experienceBreakdown.intervals.length > 0 && (
+                          <span className="inline-flex items-center rounded-full bg-card px-2.5 py-0.5 text-[11px] font-medium text-muted ring-1 ring-inset ring-line">
+                            {isVi
+                              ? `Tính từ ${parsedCv.experienceBreakdown.intervals.length} mốc công việc (bỏ qua Học vấn)`
+                              : `Computed from ${parsedCv.experienceBreakdown.intervals.length} work intervals (education excluded)`}
+                          </span>
+                        )}
                     </div>
 
                     {/* Extracted Skills + Apply Button */}

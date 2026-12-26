@@ -17,7 +17,7 @@
     - `npx vitest run tests/experience-timeline.test.ts` PASS toàn bộ case (làm song song 2 công ty, 3 công ty lồng nhau, bỏ qua Education, định dạng `Jan 2022` / `Tháng 3/2023`, và hậu kiểm ghi đè khi LLM trả sai số cộng dồn).
     - Các test cũ liên quan `cv-parser` vẫn PASS 100%.
 
-- [ ] **Task 1.2: Hiển thị minh bạch số năm kinh nghiệm & thời gian trùng lặp trên UI**
+- [x] **Task 1.2: Hiển thị minh bạch số năm kinh nghiệm & thời gian trùng lặp trên UI**
   - **Mục tiêu:** Hiển thị rõ kết quả gộp khoảng thời gian trên giao diện xem trước CV ở `/career-gap` (ví dụ: *"2.5 năm kinh nghiệm thực tế · đã loại trừ 18 tháng làm song song ở 2 công ty"*), hỗ trợ song ngữ EN/VI.
   - **File/Module tác động:**
     - `src/components/CareerGapStudio.tsx`
