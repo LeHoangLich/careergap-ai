@@ -169,8 +169,17 @@ export function filterSerializedJobs(
   const levelFilter = (filters.level ?? "").trim();
 
   const baseFiltered = jobs.filter((job) => {
-    if (citySlugFilter && job.citySlug !== citySlugFilter) {
-      return false;
+    if (citySlugFilter) {
+      if (citySlugFilter === "remote") {
+        const isRemoteJob =
+          job.citySlug === "remote" ||
+          job.workMode.trim().toLowerCase() === "remote";
+        if (!isRemoteJob) {
+          return false;
+        }
+      } else if (job.citySlug !== citySlugFilter) {
+        return false;
+      }
     }
 
     if (

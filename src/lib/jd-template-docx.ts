@@ -43,8 +43,8 @@ export const JD_TEMPLATE_FIELDS: readonly JdTemplateFieldDef[] = [
   },
   {
     key: "city",
-    label: "2. Thành phố / City",
-    hint: "Chọn 1 trong 4 giá trị: Ho Chi Minh | Ha Noi | Da Nang | Remote",
+    label: "2. Tỉnh / Thành phố / City",
+    hint: "Nhập 1 trong 63 tỉnh/thành phố Việt Nam (VD: Ho Chi Minh, Ha Noi, Da Nang, Can Tho...). Nếu làm từ xa, chọn Remote ở mục Hình thức làm việc.",
     placeholder: "<<VD: Ho Chi Minh>>",
   },
   {

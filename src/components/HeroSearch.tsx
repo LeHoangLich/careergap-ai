@@ -21,6 +21,7 @@ import {
   type CityOption,
   type PopularTagOption,
 } from "@/lib/ui-helpers";
+import { CityCombobox } from "@/components/CityCombobox";
 import { useLanguage } from "@/components/LanguageProvider";
 
 export interface HeroSearchProps {
@@ -207,28 +208,17 @@ export function HeroSearch({
           role="search"
           className="flex flex-col gap-2.5 rounded-2xl border border-brand-800 bg-brand-900 p-2.5 shadow-xl md:flex-row md:items-center"
         >
-          {/* City Selector */}
-          <div className="relative md:w-52">
-            <MapPin className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-accent-400" />
-            <select
+          {/* City Selector (Searchable 63 Vietnam Provinces/Cities + Remote) */}
+          <div className="relative md:w-56">
+            <CityCombobox
               value={city}
-              onChange={(event) =>
-                setCity(normalizeCityOption(event.target.value))
-              }
-              aria-label={t.hero.allCities}
-              className="h-12 w-full appearance-none rounded-xl border border-brand-800 bg-brand-800 pr-9 pl-10 text-sm font-medium text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-brand-900"
-            >
-              {CITY_OPTIONS.map((option) => (
-                <option
-                  key={option}
-                  value={option}
-                  className="bg-brand-900 text-white"
-                >
-                  {option === "All Cities" ? t.hero.allCities : option}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-white/70" />
+              onChange={(next) => setCity(normalizeCityOption(next))}
+              locale={locale}
+              variant="hero"
+              includeAllCities
+              includeRemote
+              ariaLabel={t.hero.allCities}
+            />
           </div>
 
           {/* Keyword Input + Lazy Autocomplete */}
