@@ -487,7 +487,11 @@ export function CvJobMatcher({
                               ? "bg-brand-200 text-brand-900"
                               : job.level === "Mid-Senior"
                                 ? "bg-brand-100 text-brand-900"
-                                : "bg-brand-50 text-brand-900"
+                                : job.level === "Fresher"
+                                  ? "bg-sky-50 text-sky-800"
+                                  : job.level === "Intern"
+                                    ? "bg-teal-50 text-teal-800"
+                                    : "bg-brand-50 text-brand-900"
                         }`}
                       >
                         {job.level}

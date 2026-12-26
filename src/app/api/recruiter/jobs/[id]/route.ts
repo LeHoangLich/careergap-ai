@@ -13,7 +13,9 @@ const patchJobSchema = z
     salaryMin: z.number().int().min(0).optional(),
     salaryMax: z.number().int().min(0).optional(),
     currency: z.string().trim().min(1).max(10).optional(),
-    level: z.enum(["Junior", "Mid-Senior", "Senior", "Lead"]).optional(),
+    level: z
+      .enum(["Intern", "Fresher", "Junior", "Mid-Senior", "Senior", "Lead"])
+      .optional(),
     skills: z.array(z.string().trim().min(1)).min(1).max(20).optional(),
     summary: z.string().trim().min(10).max(600).optional(),
     description: z.string().trim().min(20).max(10000).optional(),
