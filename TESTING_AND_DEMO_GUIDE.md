@@ -196,4 +196,30 @@ Nếu trình bày demo trực tiếp trước giảng viên/hội đồng, bạn
 1. **Giới thiệu & Khám phá (1 phút)**: Trang chủ `/` → đổi ngôn ngữ **EN ↔ VI** → tìm kiếm kỹ năng `C#` / `AI` → nhấn mạnh lọc chính xác và đồng bộ số lượng job (`16`) trên toàn hệ thống.
 2. **Trải nghiệm Ứng viên & AI Career Gap Studio (2.5 phút)**: Đăng nhập **1-Click Demo Candidate** → vào `/profile` thêm skill → qua `/career-gap` cho thấy skill tự đồng bộ → tải CV mẫu → `Structure & Preview CV` → `Analyze My Career Gap` → giới thiệu **Evidence-Gated Scoring** (trích dẫn bằng chứng từng skill theo rubric), **Checklist lộ trình** và **Export `.md`**. Sau đó qua `/it-jobs/[slug]` bấm `Apply Now` → sửa CV để chứng minh hệ thống tự gỡ điểm AI cũ chống gian lận.
 3. **Trải nghiệm Nhà tuyển dụng & AI Screening (2 phút)**: Chuyển sang **Demo Recruiter (Sandbox)** → `/recruiter` → tạo/auto-fill JD bằng AI → sang tab `Candidate Applications` cho thấy bảng xếp hạng ứng viên theo AI Match Score, màu badge theo mức độ phù hợp (`Strong Fit` / `Potential` / `Weak Fit`), và sinh **AI Interview Questions** theo từng lỗ hổng kỹ năng của ứng viên.
-4. **Kiểm soát hệ thống & Admin (1 phút)**: Cho thấy cơ chế kiểm duyệt tự động từ khóa nhạy cảm (`pending_moderation`), trang 404 thân thiện, và bộ test tự động (`npm test` — 175/175 tests pass).
+4. **Kiểm soát hệ thống & Admin (1 phút)**: Cho thấy cơ chế kiểm duyệt tự động từ khóa nhạy cảm (`pending_moderation`), trang 404 thân thiện, và bộ test tự động (`npx vitest run --fileParallelism=false`).
+
+---
+
+## Phần 7 — Kiểm thử các Tính năng Nâng cấp mới (Theo góp ý Giảng viên)
+
+### 7.1. Minh bạch năm kinh nghiệm & Gộp khoảng thời gian chồng lấn (`/career-gap` & `/it-jobs`)
+- [ ] Tải lên file CV có làm song song 2 công ty (VD: `demo-output/sample-cvs-topcv/03_Nguyen_Duc_Anh_Mid_Backend_SongSong2CongTy.docx` hoặc file PDF tương ứng đã xuất từ TopCV) → bấm `Structure & Preview CV`.
+  - **Kết quả mong đợi**: Hệ thống **không cộng đúp** (`02/2022–12/2024` + `08/2022–08/2024` = tổng thô `4.8` năm), mà trả về chính xác **`2.8 năm thực tế`** kèm badge vàng **"Đã loại trừ 24 tháng làm song song"** (áp dụng nhất quán ở cả DeepSeek AI thật lẫn fallback, và tự bỏ qua mục Học vấn).
+
+### 7.2. Đề xuất công việc từ CV xếp hạng theo `%` (`/it-jobs` → `/career-gap`)
+- [ ] Truy cập `/it-jobs` → bấm **`Tải CV (.pdf / .docx)`** (thử lần lượt CV Fresher #1 và CV Senior #4).
+  - **Kết quả mong đợi**: `POST /api/jobs/recommend` trả `200`, danh sách toàn bộ 19 việc làm tự động sắp xếp giảm dần từ cao xuống thấp theo `%` kèm thanh tiến trình màu (`Strong Fit` / `Potential` / `Needs Upskilling`) và đánh dấu kỹ năng khớp (`✓`) / thiếu.
+- [ ] Bấm **`Phân tích sâu bằng AI`** ở thẻ việc làm #1.
+  - **Kết quả mong đợi**: Điều hướng sang `/career-gap?job=<slug>` và **tự điền sẵn nội dung CV & kỹ năng** qua `sessionStorage` mà không cần upload lại.
+
+### 7.3. Mẫu JD `.docx` chuẩn, Upload JD tự do chống bịa thông tin, 6 Cấp bậc & 63 Tỉnh/Thành (`/recruiter`)
+- [ ] Trong form **Đăng tin mới** trên `/recruiter`, bấm **`Tải mẫu JD chuẩn (.docx)`** → tải `CareerGap_JD_Template.docx` (`GET /api/recruiter/jd-template`).
+- [ ] Bấm **`Tải lên file JD (.pdf / .docx)`** chọn `demo-output/sample-jds/JD_Mau_Chuan_ThieuLuongVaPhucLoi_Intern.docx` (cố tình để trống Lương & Phúc lợi).
+  - **Kết quả mong đợi**: Chế độ đọc xác định (`template`) điền đúng các trường có dữ liệu (`✓ Từ file`), còn **Lương Min/Max và Phúc lợi để trống hoàn toàn** kèm badge vàng `! Không có trong file` (tuyệt đối không tự điền mặc định `1500–2800`).
+- [ ] Thử upload file JD khác hoàn toàn format mẫu: `demo-output/sample-jds/JD_TuDo_Junior_FE_ThieuLuongVaThanhPho.docx`.
+  - **Kết quả mong đợi**: Chế độ AI đọc ngữ cảnh (`ai_freeform`) trích xuất đúng kỹ năng/cấp bậc/hình thức, giữ trống các trường thiếu (Thành phố, Lương, Phúc lợi) để HR chỉnh sửa trực tiếp trước khi lưu.
+- [ ] Kiểm tra chọn **6 cấp bậc** (`Intern`, `Fresher`, `Junior`, `Mid-Senior`, `Senior`, `Lead`) và **63 tỉnh/thành phố Việt Nam** (gõ `Cần Thơ` hoặc `can tho` vào ô tìm kiếm `CityCombobox`, kiểm tra lọc `Remote` trên `/it-jobs` khớp cả `workMode = "Remote"`).
+
+### 7.4. Bộ file dữ liệu mẫu phục vụ demo nội bộ (không hiển thị nút mẫu trên web)
+- **5 CV IT bố cục TopCV (`/humanizer`)**: `demo-output/sample-cvs-topcv/` (sinh lại bất cứ lúc nào bằng `npx tsx scripts/generate-sample-cvs.ts`).
+- **4 JD mẫu (2 đúng template chuẩn + 2 tự do)**: `demo-output/sample-jds/`.

@@ -80,13 +80,15 @@ describe("cookie helpers", () => {
 
 describe("city & trending search helpers", () => {
   it("exposes expected city options and normalizes slugs and labels", () => {
-    expect(CITY_OPTIONS).toEqual([
+    expect(CITY_OPTIONS.length).toBe(65); // All Cities + 63 Vietnam provinces/cities + Remote
+    expect(CITY_OPTIONS.slice(0, 4)).toEqual([
       "All Cities",
       "Ho Chi Minh",
       "Ha Noi",
       "Da Nang",
-      "Remote",
     ]);
+    expect(CITY_OPTIONS[CITY_OPTIONS.length - 1]).toBe("Remote");
+    expect(CITY_OPTIONS).toContain("Can Tho");
 
     expect(normalizeCityOption("ho-chi-minh")).toBe("Ho Chi Minh");
     expect(normalizeCityOption("Ho Chi Minh")).toBe("Ho Chi Minh");
