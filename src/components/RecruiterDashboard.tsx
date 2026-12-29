@@ -1616,11 +1616,11 @@ export function RecruiterDashboard({
                         </span>
                         {app.effectiveMatchScore !== null ? (
                           <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ${getScorePillClass(
+                            className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ${getScorePillClass(
                               app.effectiveMatchScore,
                             )}`}
                           >
-                            {app.effectiveMatchScore}% AI
+                            {app.effectiveMatchScore}% {isVi ? "phù hợp" : "match"}
                           </span>
                         ) : (
                           <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
